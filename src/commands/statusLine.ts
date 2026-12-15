@@ -127,12 +127,23 @@ export interface StatuslineOptions {
   output?: NodeJS.WritableStream;
 }
 
+async function readSettingsOrReport(output: NodeJS.WritableStream): Promise<ClaudeSettings | null> {
+  try {
+    return await readSettings();
+  } catch (err) {
+    output.write(theme.danger((err as Error).message) + '\n');
+    process.exitCode = 1;
+    return null;
+  }
+}
+
 export async function statuslineInstall(opts: StatuslineOptions = {}): Promise<void> {
   const output = opts.output ?? process.stdout;
   const input = opts.input ?? process.stdin;
   const isTTY = opts.isTTY ?? Boolean((process.stdin as NodeJS.ReadStream).isTTY);
 
-  const settings = await readSettings();
+  const settings = await readSettingsOrReport(output);
+  if (!settings) return;
   const kind = classifyStatusLine(settings);
 
   if (kind === 'ours') {
@@ -189,7 +200,8 @@ export async function statuslineInstall(opts: StatuslineOptions = {}): Promise<v
 
 export async function statuslineUninstall(opts: StatuslineOptions = {}): Promise<void> {
   const output = opts.output ?? process.stdout;
-  const settings = await readSettings();
+  const settings = await readSettingsOrReport(output);
+  if (!settings) return;
   const kind = classifyStatusLine(settings);
 
   if (kind === 'none') {
@@ -212,7 +224,8 @@ export async function statuslineUninstall(opts: StatuslineOptions = {}): Promise
 
 export async function statuslineShow(opts: StatuslineOptions = {}): Promise<void> {
   const output = opts.output ?? process.stdout;
-  const settings = await readSettings();
+  const settings = await readSettingsOrReport(output);
+  if (!settings) return;
   const kind = classifyStatusLine(settings);
 
   if (kind === 'ours') {

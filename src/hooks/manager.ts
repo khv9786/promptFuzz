@@ -1,4 +1,4 @@
-import { readFile, copyFile, mkdir, rename, open } from 'node:fs/promises';
+import { readFile, copyFile, mkdir, rename, open, stat, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
@@ -33,14 +33,35 @@ export interface ClaudeSettings {
   [key: string]: unknown;
 }
 
-export async function readSettings(): Promise<ClaudeSettings> {
-  if (!existsSync(CLAUDE_SETTINGS)) return {};
-  try {
-    const raw = await readFile(CLAUDE_SETTINGS, 'utf-8');
-    return JSON.parse(raw) as ClaudeSettings;
-  } catch {
-    return {};
+export class SettingsReadError extends Error {
+  constructor(reason: string) {
+    super(`${CLAUDE_SETTINGS}을 읽을 수 없어 아무것도 바꾸지 않았어요. (${reason})`);
+    this.name = 'SettingsReadError';
   }
+}
+
+// 파일 없음·빈 파일만 {} — 읽기 실패를 {}로 넘기면 다음 쓰기에서 원본 유실
+export async function readSettings(): Promise<ClaudeSettings> {
+  let raw: string;
+  try {
+    raw = await readFile(CLAUDE_SETTINGS, 'utf-8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw new SettingsReadError((err as Error).message);
+  }
+  const text = raw.replace(/^﻿/, '').trim();
+  if (!text) return {};
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    throw new SettingsReadError((err as Error).message);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new SettingsReadError('JSON 객체가 아님');
+  }
+  return parsed as ClaudeSettings;
 }
 
 /**
@@ -50,18 +71,22 @@ export async function readSettings(): Promise<ClaudeSettings> {
  */
 export async function writeSettings(settings: ClaudeSettings): Promise<void> {
   await mkdir(dirname(CLAUDE_SETTINGS), { recursive: true });
-  const tmp = `${CLAUDE_SETTINGS}.promptfuzz.tmp`;
+  // symlink는 링크를 유지하고 실제 파일에 씀
+  const target = await realpath(CLAUDE_SETTINGS).catch(() => CLAUDE_SETTINGS);
+  const mode = await stat(target).then((s) => s.mode & 0o777, () => undefined);
+  const tmp = `${target}.promptfuzz.tmp`;
   const data = JSON.stringify(settings, null, 2);
 
-  const handle = await open(tmp, 'w');
+  const handle = await open(tmp, 'w', mode);
   try {
+    if (mode !== undefined) await handle.chmod(mode).catch(() => {});
     await handle.writeFile(data, 'utf-8');
     await handle.sync(); // 디스크 플러시 (best-effort)
   } finally {
     await handle.close();
   }
 
-  await rename(tmp, CLAUDE_SETTINGS);
+  await rename(tmp, target);
 }
 
 export async function backupSettings(): Promise<void> {
@@ -74,7 +99,6 @@ export async function backupSettings(): Promise<void> {
  * 우리 hook을 추가한다. 기존 hook은 그대로 보존.
  */
 export async function installHook(): Promise<{ alreadyInstalled: boolean }> {
-  await backupSettings();
   const settings = await readSettings();
 
   settings.hooks ??= {};
@@ -88,6 +112,8 @@ export async function installHook(): Promise<{ alreadyInstalled: boolean }> {
     }
   }
 
+  // 실제로 바꿀 때만 백업 — 재설치가 원본 백업을 덮지 않게
+  await backupSettings();
   settings.hooks.Stop.push({ hooks: [ourEntry] });
   await writeSettings(settings);
   return { alreadyInstalled: false };
@@ -135,7 +161,8 @@ export async function uninstallHook(): Promise<{ removed: boolean }> {
 }
 
 export async function isInstalled(): Promise<boolean> {
-  const settings = await readSettings();
+  // 조회 전용 — status·info가 죽지 않게 false
+  const settings = await readSettings().catch((): ClaudeSettings => ({}));
   return Boolean(
     settings.hooks?.Stop?.some((m) =>
       m.hooks?.some((h) => h.command === HOOK_COMMAND)
