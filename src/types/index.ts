@@ -41,6 +41,8 @@ export interface PromptFuzzState {
   installedAt: string;
   cumulativeTokens: number;
   lastJsonlOffset: Record<string, number>;
+  /** 파일별 마지막 message.id 꼬리 — 증분 파싱의 중복 제거용. 구버전 state엔 없음. */
+  lastMessageIds?: Record<string, string[]>;
   currentStage: BeardStage;
   shaveHistory: ShaveRecord[];
   stretchCardsShown: string[];

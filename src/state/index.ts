@@ -4,6 +4,7 @@ import { parseJsonlFile } from '../parser/jsonl-stream.js';
 import { stageFromTokens } from './stages.js';
 import { getProfile } from './profiles.js';
 import {
+  getLocalDateString,
   updateDailyTokens,
   recordDailyShave,
   recordDailyStretch,
@@ -37,7 +38,10 @@ async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
   const previousStage = state.currentStage;
   const profile = getProfile(state.thresholdProfile);
 
-  const { totalDelta, updatedOffsets } = await scanAllSessions(state.lastJsonlOffset);
+  const { totalDelta, byDay, updatedOffsets, updatedTails } = await scanAllSessions(
+    state.lastJsonlOffset,
+    state.lastMessageIds,
+  );
 
   const newCumulative = state.cumulativeTokens + totalDelta.total;
   const stage = stageFromTokens(newCumulative, profile);
@@ -46,11 +50,16 @@ async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
     ...state,
     cumulativeTokens: newCumulative,
     lastJsonlOffset: updatedOffsets,
+    lastMessageIds: updatedTails,
     currentStage: stage.id,
   };
 
-  // 그날 활동 기록 (토큰 증가가 있을 때만) + 오래된 entry 정리.
-  updated = updateDailyTokens(updated, totalDelta.total, stage.id);
+  // 날짜별 기록은 엔트리 timestamp 기준(자정 걸친 작업 정확). 단계는 오늘 칸에만 반영.
+  const today = getLocalDateString(new Date());
+  for (const [date, tokens] of Object.entries(byDay)) {
+    const noon = new Date(`${date}T12:00:00`);
+    updated = updateDailyTokens(updated, tokens, date === today ? stage.id : 'smooth', noon);
+  }
   updated = { ...updated, dailyLog: pruneOldEntries(updated.dailyLog) };
   updated = await updateCurrentSession(updated, hookInput);
 

@@ -9,7 +9,11 @@ export const CLAUDE_PROJECTS_DIR = join(homedir(), '.claude', 'projects');
 
 export interface ScanResult {
   totalDelta: UsageDelta;
+  /** 로컬 날짜 → 그날 토큰 (엔트리 timestamp 기준) */
+  byDay: Record<string, number>;
   updatedOffsets: Record<string, number>;
+  /** 파일별 마지막 message.id (다음 스캔의 중복 제거용) */
+  updatedTails: Record<string, string[]>;
 }
 
 /**
@@ -17,19 +21,25 @@ export interface ScanResult {
  * 모든 JSONL 파일의 새 토큰을 합산한다.
  *
  * @param previousOffsets - 파일별로 마지막에 읽은 위치 (state.json에서)
+ * @param previousTails - 파일별 직전 message.id 꼬리 (state.json에서)
  */
 export async function scanAllSessions(
-  previousOffsets: Record<string, number> = {}
+  previousOffsets: Record<string, number> = {},
+  previousTails: Record<string, string[]> = {},
 ): Promise<ScanResult> {
   if (!existsSync(CLAUDE_PROJECTS_DIR)) {
     return {
       totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
+      byDay: {},
       updatedOffsets: previousOffsets,
+      updatedTails: previousTails,
     };
   }
 
   const jsonlFiles = await findJsonlFiles(CLAUDE_PROJECTS_DIR);
   const updatedOffsets: Record<string, number> = { ...previousOffsets };
+  const updatedTails: Record<string, string[]> = { ...previousTails };
+  const byDay: Record<string, number> = {};
   let totalInput = 0;
   let totalOutput = 0;
 
@@ -45,10 +55,16 @@ export async function scanAllSessions(
     if (currentSize <= lastOffset) continue;
 
     try {
-      const { delta, newOffset } = await parseJsonlFile(file, lastOffset);
+      const { delta, byDay: fileDays, newOffset, tailIds } = await parseJsonlFile(
+        file,
+        lastOffset,
+        previousTails[file] ?? [],
+      );
       totalInput += delta.inputTokens;
       totalOutput += delta.outputTokens;
+      for (const [day, n] of Object.entries(fileDays)) byDay[day] = (byDay[day] ?? 0) + n;
       updatedOffsets[file] = newOffset;
+      updatedTails[file] = tailIds;
     } catch {
       continue;
     }
@@ -60,7 +76,9 @@ export async function scanAllSessions(
       outputTokens: totalOutput,
       total: totalInput + totalOutput,
     },
+    byDay,
     updatedOffsets,
+    updatedTails,
   };
 }
 

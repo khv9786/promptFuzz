@@ -25,10 +25,18 @@ vi.mock('../src/state/storage.js', () => ({
 }));
 
 vi.mock('../src/parser/index.js', () => ({
-  scanAllSessions: vi.fn(async () => ({
-    totalDelta: { inputTokens: hoisted.scanTotal.value, outputTokens: 0, total: hoisted.scanTotal.value },
-    updatedOffsets: {},
-  })),
+  scanAllSessions: vi.fn(async () => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const total = hoisted.scanTotal.value;
+    return {
+      totalDelta: { inputTokens: total, outputTokens: 0, total },
+      byDay: total > 0 ? { [today]: total } : {},
+      updatedOffsets: {},
+      updatedTails: {},
+    };
+  }),
   CLAUDE_PROJECTS_DIR: '/fake/.claude/projects',
 }));
 

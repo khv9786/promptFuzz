@@ -19,6 +19,7 @@ function createInitialState(): PromptFuzzState {
     installedAt: new Date().toISOString(),
     cumulativeTokens: 0,
     lastJsonlOffset: {},
+    lastMessageIds: {},
     currentStage: 'smooth',
     shaveHistory: [],
     stretchCardsShown: [],
@@ -206,6 +207,9 @@ function migrate(state: PromptFuzzState): PromptFuzzState {
   }
   if (typeof merged.lastJsonlOffset !== 'object' || merged.lastJsonlOffset === null || Array.isArray(merged.lastJsonlOffset)) {
     merged.lastJsonlOffset = {};
+  }
+  if (typeof merged.lastMessageIds !== 'object' || merged.lastMessageIds === null || Array.isArray(merged.lastMessageIds)) {
+    merged.lastMessageIds = {};
   }
   if (!VALID_STAGES.includes(merged.currentStage)) {
     merged.currentStage = 'smooth';
