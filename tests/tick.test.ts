@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(() => ({
     current: {
       totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
       byDay: {} as Record<string, number>,
+      bySession: {} as Record<string, number>,
       updatedOffsets: {} as Record<string, number>,
       updatedTails: {} as Record<string, string[]>,
     },
@@ -91,6 +92,7 @@ describe('tickCommand 출력', () => {
     hoisted.scan.current = {
       totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
       byDay: {},
+      bySession: {},
       updatedOffsets: {},
       updatedTails: {},
     };
@@ -108,6 +110,7 @@ describe('tickCommand 출력', () => {
     hoisted.scan.current = {
       totalDelta: { inputTokens: 30_000, outputTokens: 20_001, total: 50_001 },
       byDay: {},
+      bySession: {},
       updatedOffsets: {},
       updatedTails: {},
     };
@@ -131,6 +134,7 @@ describe('tickCommand 출력', () => {
     hoisted.scan.current = {
       totalDelta: { inputTokens: 800_000, outputTokens: 650_001, total: 1_450_001 },
       byDay: {},
+      bySession: {},
       updatedOffsets: {},
       updatedTails: {},
     };

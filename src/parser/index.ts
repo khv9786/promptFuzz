@@ -1,5 +1,5 @@
 import { readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, basename, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { parseJsonlFile } from './jsonl-stream.js';
@@ -11,9 +11,22 @@ export interface ScanResult {
   totalDelta: UsageDelta;
   /** 로컬 날짜 → 그날 토큰 (엔트리 timestamp 기준) */
   byDay: Record<string, number>;
+  /** 세션 id → 이번 스캔에서 늘어난 토큰 (서브에이전트는 부모 세션에 합산) */
+  bySession: Record<string, number>;
   updatedOffsets: Record<string, number>;
   /** 파일별 마지막 message.id (다음 스캔의 중복 제거용) */
   updatedTails: Record<string, string[]>;
+}
+
+/**
+ * 로그 경로에서 세션 id를 구한다.
+ *   <project>/<session>.jsonl
+ *   <project>/<session>/subagents/agent-*.jsonl  → 부모 세션
+ */
+export function sessionIdOfFile(file: string): string {
+  const dir = dirname(file);
+  if (basename(dir) === 'subagents') return basename(dirname(dir));
+  return basename(file, '.jsonl');
 }
 
 /**
@@ -31,6 +44,7 @@ export async function scanAllSessions(
     return {
       totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
       byDay: {},
+      bySession: {},
       updatedOffsets: previousOffsets,
       updatedTails: previousTails,
     };
@@ -40,6 +54,7 @@ export async function scanAllSessions(
   const updatedOffsets: Record<string, number> = { ...previousOffsets };
   const updatedTails: Record<string, string[]> = { ...previousTails };
   const byDay: Record<string, number> = {};
+  const bySession: Record<string, number> = {};
   let totalInput = 0;
   let totalOutput = 0;
 
@@ -63,6 +78,10 @@ export async function scanAllSessions(
       totalInput += delta.inputTokens;
       totalOutput += delta.outputTokens;
       for (const [day, n] of Object.entries(fileDays)) byDay[day] = (byDay[day] ?? 0) + n;
+      if (delta.total > 0) {
+        const sid = sessionIdOfFile(file);
+        bySession[sid] = (bySession[sid] ?? 0) + delta.total;
+      }
       updatedOffsets[file] = newOffset;
       updatedTails[file] = tailIds;
     } catch {
@@ -77,6 +96,7 @@ export async function scanAllSessions(
       total: totalInput + totalOutput,
     },
     byDay,
+    bySession,
     updatedOffsets,
     updatedTails,
   };

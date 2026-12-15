@@ -114,7 +114,8 @@ async function changeProfile(raw: string): Promise<void> {
   const { state, stage } = await withStateLock(async () => {
     const latest = await loadState();
     const next = stageFromTokens(latest.cumulativeTokens, profile);
-    await saveState({ ...latest, thresholdProfile: id as ProfileId, currentStage: next.id });
+    // 프로필 변경으로 달라진 단계는 알림 대상이 아님 — notifiedStage도 함께 맞춤
+    await saveState({ ...latest, thresholdProfile: id as ProfileId, currentStage: next.id, notifiedStage: next.id });
     return { state: latest, stage: next };
   });
 

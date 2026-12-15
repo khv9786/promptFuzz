@@ -2,7 +2,7 @@ import { mkdir, readFile, open, rename, unlink, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import type { BeardStage, PromptFuzzState, SessionUsage } from '../types/index.js';
+import type { BeardStage, PromptFuzzState, SessionTotal } from '../types/index.js';
 import { isValidProfileId, DEFAULT_PROFILE } from './profiles.js';
 import { isValidQuietHours } from './quietHours.js';
 
@@ -21,6 +21,7 @@ function createInitialState(): PromptFuzzState {
     lastJsonlOffset: {},
     lastMessageIds: {},
     currentStage: 'smooth',
+    notifiedStage: 'smooth',
     shaveHistory: [],
     stretchCardsShown: [],
     onboardingShaveDone: false,
@@ -28,7 +29,7 @@ function createInitialState(): PromptFuzzState {
     dailyLog: {},
     statusViewCount: 0,
     quietHours: null,
-    currentSession: null,
+    sessions: {},
   };
 }
 
@@ -159,14 +160,12 @@ export async function withStateLock<T>(
   }
 }
 
-function isValidSessionUsage(v: unknown): v is SessionUsage {
+function isValidSessionTotal(v: unknown): v is SessionTotal {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
   return (
-    typeof s.id === 'string' &&
-    typeof s.transcriptPath === 'string' &&
     typeof s.tokens === 'number' && Number.isFinite(s.tokens) &&
-    typeof s.offset === 'number' && Number.isFinite(s.offset)
+    typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt)
   );
 }
 
@@ -214,9 +213,18 @@ function migrate(state: PromptFuzzState): PromptFuzzState {
   if (!VALID_STAGES.includes(merged.currentStage)) {
     merged.currentStage = 'smooth';
   }
-  if (merged.currentSession !== null && !isValidSessionUsage(merged.currentSession)) {
-    merged.currentSession = null;
+  // 구버전 state엔 없음 — 로드 시점의 단계로 채워야 상태바가 먼저 단계를 올려도 첫 알림이 유지됨
+  if (!merged.notifiedStage || !VALID_STAGES.includes(merged.notifiedStage)) {
+    merged.notifiedStage = merged.currentStage;
   }
+  if (typeof merged.sessions !== 'object' || merged.sessions === null || Array.isArray(merged.sessions)) {
+    merged.sessions = {};
+  } else {
+    merged.sessions = Object.fromEntries(
+      Object.entries(merged.sessions).filter(([, v]) => isValidSessionTotal(v)),
+    );
+  }
+  delete merged.currentSession; // 구버전 필드, sessions로 대체됨
 
   return merged;
 }

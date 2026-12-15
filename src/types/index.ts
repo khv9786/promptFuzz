@@ -28,7 +28,13 @@ export interface DailyEntry {
   stretchCount: number; // 그 날 완료한 스트레칭 카드
 }
 
-/** 현재 hook 세션(session_id)의 누적 토큰. offset은 transcriptPath 증분 파싱용. */
+/** 세션별 누적 토큰 (서브에이전트 포함). updatedAt은 오래된 세션 정리용. */
+export interface SessionTotal {
+  tokens: number;
+  updatedAt: number; // epoch ms
+}
+
+/** @deprecated 세션별 합계(sessions)로 대체. 구버전 state 호환용 타입. */
 export interface SessionUsage {
   id: string;
   transcriptPath: string;
@@ -44,6 +50,8 @@ export interface PromptFuzzState {
   /** 파일별 마지막 message.id 꼬리 — 증분 파싱의 중복 제거용. 구버전 state엔 없음. */
   lastMessageIds?: Record<string, string[]>;
   currentStage: BeardStage;
+  /** 마지막으로 알림을 낸 단계. currentStage는 상태바가 먼저 올릴 수 있어 알림 기준을 분리. 구버전엔 없음. */
+  notifiedStage?: BeardStage;
   shaveHistory: ShaveRecord[];
   stretchCardsShown: string[];
   onboardingShaveDone: boolean;
@@ -51,7 +59,10 @@ export interface PromptFuzzState {
   dailyLog: Record<string, DailyEntry>;
   statusViewCount: number;
   quietHours: { start: number; end: number } | null;
-  currentSession: SessionUsage | null;
+  /** 세션 id → 누적 토큰. 구버전 state엔 없음. */
+  sessions?: Record<string, SessionTotal>;
+  /** @deprecated sessions로 대체. 읽을 때 제거됨. */
+  currentSession?: SessionUsage | null;
 }
 
 export interface UsageDelta {

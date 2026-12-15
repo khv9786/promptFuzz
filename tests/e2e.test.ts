@@ -30,9 +30,11 @@ vi.mock('../src/parser/index.js', () => ({
     const pad = (n: number) => String(n).padStart(2, '0');
     const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const total = hoisted.scanTotal.value;
+    hoisted.scanTotal.value = 0; // 실제 스캔처럼 새 토큰은 한 번만 반환
     return {
       totalDelta: { inputTokens: total, outputTokens: 0, total },
       byDay: total > 0 ? { [today]: total } : {},
+      bySession: {},
       updatedOffsets: {},
       updatedTails: {},
     };

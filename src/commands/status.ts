@@ -1,7 +1,7 @@
-import { getCurrentState, incrementStatusView, updateCurrentSession } from '../state/index.js';
+import { getCurrentState, incrementStatusView, refreshState, sessionTokensFor, tick } from '../state/index.js';
 import { isInstalled } from '../hooks/manager.js';
-import { tick } from '../state/index.js';
-import { loadState, saveState, withStateLock } from '../state/storage.js';
+import { loadState } from '../state/storage.js';
+import type { PromptFuzzState } from '../types/index.js';
 import { readHookInput } from '../parser/hookInput.js';
 import { getLocalDateString } from '../state/dailyLog.js';
 import { getStage, STAGE_ORDER, randomMessage, stageFromTokens } from '../state/stages.js';
@@ -30,36 +30,25 @@ function parseColumns(raw: string | undefined): number | undefined {
 
 /**
  * statusline용 한 줄 출력. 평문(ANSI 없음).
- * tick(JSONL 전체 스캔)은 호출하지 않지만, stdin에 hook JSON이 있으면 현재 세션
- * 토큰만 별도로 갱신한다(2초 refresh로 실시간성 담당 — Stop hook의 tick()과는 별도 트랙).
+ * 증분 스캔(변경 없으면 ~10ms)을 같이 해서 누적·오늘·세션이 같은 시점, 같은 기준으로 보이게 함.
+ * 단계 변화 알림은 Stop hook(tick)이 notifiedStage 기준으로 따로 판단.
  */
 async function renderLine(): Promise<void> {
-  let { state, stage } = await getCurrentState();
   const hookInput = await readHookInput(process.stdin);
-  if (hookInput) {
-    try {
-      // lock 안에서 최신 상태를 다시 읽어, 그 사이의 면도·tick 결과를 덮지 않음
-      state = await withStateLock(async () => {
-        const latest = await loadState();
-        const updated = await updateCurrentSession(latest, hookInput);
-        const prev = latest.currentSession;
-        const next = updated.currentSession;
-        if (next && (!prev || prev.id !== next.id || prev.tokens !== next.tokens || prev.offset !== next.offset)) {
-          await saveState(updated);
-        }
-        return updated;
-      }, { timeoutMs: 0 });
-      stage = stageFromTokens(state.cumulativeTokens, getProfile(state.thresholdProfile));
-    } catch (err) {
-      // 다른 작업이 lock 중이면 저장 없이 이번 표시만 — 2초 뒤 다시 갱신됨
-      if ((err as Error).name !== 'StateLockBusyError') throw err;
-    }
+  let state: PromptFuzzState;
+  try {
+    state = await refreshState();
+  } catch (err) {
+    // 다른 작업이 lock 중이면 읽기만 — 2초 뒤 다시 갱신됨
+    if ((err as Error).name !== 'StateLockBusyError') throw err;
+    state = await loadState();
   }
+  const stage = stageFromTokens(state.cumulativeTokens, getProfile(state.thresholdProfile));
   // Claude Code v2.1.153+가 COLUMNS로 상태바 폭을 알려준다. 그 폭에 맞춰 적응.
   const columns = parseColumns(process.env.COLUMNS);
   const gitBranch = getGitBranchLabel(process.cwd());
   const todayTokens = state.dailyLog[getLocalDateString(new Date())]?.tokensAdded ?? 0;
-  const sessionTokens = state.currentSession?.tokens ?? null;
+  const sessionTokens = sessionTokensFor(state, hookInput?.sessionId);
   // 컨텍스트 잔여율은 이 hook 호출 순간의 값이라 state에 저장하지 않고 그대로 사용.
   const contextRemainingPercent = hookInput?.contextRemainingPercent ?? null;
   console.log(
@@ -76,8 +65,6 @@ export interface StatusOptions {
 
 export async function statusCommand(opts: StatusOptions = {}): Promise<void> {
   // --line: Claude Code 상태바(statusLine)용 경량 한 줄 출력.
-  // tick()을 호출하지 않음 → JSONL 스캔/상태 변경 없는 순수 읽기.
-  // (Stop hook이 이미 state를 최신으로 유지하므로 상태바는 읽기만 하면 됨.)
   if (opts.line) {
     try {
       await renderLine();
@@ -94,7 +81,7 @@ export async function statusCommand(opts: StatusOptions = {}): Promise<void> {
   const { state, stage } = await getCurrentState();
   const installed = await isInstalled();
   const todayTokens = state.dailyLog[getLocalDateString(new Date())]?.tokensAdded ?? 0;
-  const sessionTokens = state.currentSession?.tokens ?? null;
+  const sessionTokens = sessionTokensFor(state);
 
   // --json: 부수효과 없음 (count 증가 X, 교육 멘트 X).
   if (opts.json) {

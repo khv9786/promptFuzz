@@ -20,7 +20,10 @@ vi.mock('../src/state/storage.js', () => ({
 vi.mock('../src/parser/index.js', () => ({
   scanAllSessions: vi.fn(async () => ({
     totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
+    byDay: {},
+    bySession: {},
     updatedOffsets: {},
+    updatedTails: {},
   })),
   CLAUDE_PROJECTS_DIR: '/__nonexistent_for_test__',
 }));
@@ -306,7 +309,7 @@ describe('formatStatusLine — 컨텍스트 잔여율', () => {
   });
 });
 
-describe('statusCommand({ line: true }) — 순수 읽기', () => {
+describe('statusCommand({ line: true }) — 증분 스캔', () => {
   let logs: string[];
   let spy: ReturnType<typeof vi.spyOn>;
   let origColumns: string | undefined;
@@ -356,16 +359,68 @@ describe('statusCommand({ line: true }) — 순수 읽기', () => {
     expect(logs[0]).not.toContain('[');
   });
 
-  it('tick을 호출하지 않는다 (scanAllSessions 미호출)', async () => {
+  it('증분 스캔을 수행하지만 변화가 없으면 저장하지 않는다', async () => {
     hoisted.state.current = baseState({ cumulativeTokens: 900_000, currentStage: 'bushy' });
     await statusCommand({ line: true });
-    expect(parser.scanAllSessions).not.toHaveBeenCalled();
+    expect(parser.scanAllSessions).toHaveBeenCalledTimes(1);
+    expect(storage.saveState).not.toHaveBeenCalled();
   });
 
-  it('상태를 변경하지 않는다 (saveState 미호출)', async () => {
+  it('새 토큰이 있으면 누적·오늘·세션에 같이 반영해 저장한다', async () => {
+    const today = getLocalDateString(new Date());
     hoisted.state.current = baseState({ cumulativeTokens: 900_000, currentStage: 'bushy' });
+    vi.mocked(parser.scanAllSessions).mockResolvedValueOnce({
+      totalDelta: { inputTokens: 100_000, outputTokens: 20_000, total: 120_000 },
+      byDay: { [today]: 120_000 },
+      bySession: { s1: 120_000 },
+      updatedOffsets: { '/a.jsonl': 10 },
+      updatedTails: { '/a.jsonl': ['m1'] },
+    });
     await statusCommand({ line: true });
+
+    expect(storage.saveState).toHaveBeenCalledTimes(1);
+    expect(hoisted.state.current?.cumulativeTokens).toBe(1_020_000);
+    expect(logs[0]).toContain('오늘 120K');
+    expect(logs[0]).toContain('세션 120K');
+  });
+
+  it('상태바 갱신은 notifiedStage를 건드리지 않는다 (알림은 tick 몫)', async () => {
+    hoisted.state.current = baseState({
+      cumulativeTokens: 0,
+      currentStage: 'smooth',
+      notifiedStage: 'smooth',
+    });
+    vi.mocked(parser.scanAllSessions).mockResolvedValueOnce({
+      totalDelta: { inputTokens: 600_000, outputTokens: 0, total: 600_000 },
+      byDay: {},
+      bySession: {},
+      updatedOffsets: {},
+      updatedTails: {},
+    });
+    await statusCommand({ line: true });
+
+    expect(hoisted.state.current?.currentStage).toBe('bushy');
+    expect(hoisted.state.current?.notifiedStage).toBe('smooth');
+  });
+
+  it('다른 작업이 lock 중이면 저장 없이 읽기만 한다', async () => {
+    hoisted.state.current = baseState({ cumulativeTokens: 900_000, currentStage: 'bushy' });
+    vi.mocked(storage.withStateLock).mockRejectedValueOnce(
+      Object.assign(new Error('busy'), { name: 'StateLockBusyError' }),
+    );
+    await statusCommand({ line: true });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('③ 북슬북슬');
     expect(storage.saveState).not.toHaveBeenCalled();
+  });
+
+  it('상태 파일이 손상되면 스택 대신 경고 한 줄', async () => {
+    vi.mocked(storage.loadState).mockRejectedValueOnce(
+      Object.assign(new Error('broken'), { name: 'StateCorruptError' }),
+    );
+    await statusCommand({ line: true });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('상태 파일 확인 필요');
   });
 
   it('오늘 토큰이 있으면 상태바에 반영된다', async () => {
@@ -379,23 +434,16 @@ describe('statusCommand({ line: true }) — 순수 읽기', () => {
     expect(logs[0]).toContain('오늘 120K');
   });
 
-  it('currentSession이 있으면 상태바에 반영된다 (stdin 없어도 저장된 값은 읽음)', async () => {
+  it('stdin 없이 실행하면 가장 최근 활동 세션을 보여준다', async () => {
     hoisted.state.current = baseState({
       cumulativeTokens: 900_000,
       currentStage: 'bushy',
-      currentSession: { id: 's1', transcriptPath: '/x.jsonl', tokens: 45_000, offset: 100 },
+      sessions: {
+        old: { tokens: 9_000_000, updatedAt: 1 },
+        recent: { tokens: 45_000, updatedAt: 2 },
+      },
     });
     await statusCommand({ line: true });
     expect(logs[0]).toContain('세션 45K');
-  });
-
-  it('stdin이 TTY면 hookInput이 없어 세션을 갱신하지 않는다 (saveState 미호출 유지)', async () => {
-    hoisted.state.current = baseState({
-      cumulativeTokens: 900_000,
-      currentStage: 'bushy',
-      currentSession: { id: 's1', transcriptPath: '/x.jsonl', tokens: 45_000, offset: 100 },
-    });
-    await statusCommand({ line: true });
-    expect(storage.saveState).not.toHaveBeenCalled();
   });
 });

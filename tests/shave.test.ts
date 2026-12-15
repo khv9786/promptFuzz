@@ -17,6 +17,18 @@ vi.mock('../src/state/storage.js', () => ({
   STATE_FILE: '',
 }));
 
+// 면도가 직전 토큰을 먼저 스캔하므로, 실제 ~/.claude 로그를 읽지 않게 격리
+vi.mock('../src/parser/index.js', () => ({
+  scanAllSessions: vi.fn(async () => ({
+    totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
+    byDay: {},
+    bySession: {},
+    updatedOffsets: {},
+    updatedTails: {},
+  })),
+  CLAUDE_PROJECTS_DIR: '/__nonexistent_for_test__',
+}));
+
 import { shaveCommand } from '../src/commands/shave.js';
 import {
   reduceShave,

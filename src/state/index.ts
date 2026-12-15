@@ -1,6 +1,5 @@
 import { loadState, saveState, withStateLock } from './storage.js';
 import { scanAllSessions } from '../parser/index.js';
-import { parseJsonlFile } from '../parser/jsonl-stream.js';
 import { stageFromTokens } from './stages.js';
 import { getProfile } from './profiles.js';
 import {
@@ -10,8 +9,7 @@ import {
   recordDailyStretch,
   pruneOldEntries,
 } from './dailyLog.js';
-import type { BeardStage, PromptFuzzState, StageInfo } from '../types/index.js';
-import type { HookInput } from '../parser/hookInput.js';
+import type { BeardStage, PromptFuzzState, SessionTotal, StageInfo } from '../types/index.js';
 
 export interface TickResult {
   state: PromptFuzzState;
@@ -21,24 +19,39 @@ export interface TickResult {
   newTokens: number;
 }
 
-/**
- * Hook이 호출하는 핵심 갱신 함수.
- * JSONL을 스캔해 새 토큰을 합산하고, 단계 변화를 감지한다.
- *
- * @param hookInput Stop hook stdin에서 읽은 session_id/transcript_path. 있으면 현재
- *   세션 누적 토큰도 함께 갱신한다.
- */
-export function tick(hookInput: HookInput | null = null): Promise<TickResult> {
-  // 첫 전체 스캔이 길 수 있어 대기 시간을 넉넉히
-  return withStateLock(() => tickLocked(hookInput), { timeoutMs: 5000 });
+const MAX_SESSIONS = 20;
+
+function sameRecord<T>(a: Record<string, T>, b: Record<string, T>, eq: (x: T, y: T) => boolean): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => k in b && eq(a[k] as T, b[k] as T));
 }
 
-async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
-  const state = await loadState();
-  const previousStage = state.currentStage;
-  const profile = getProfile(state.thresholdProfile);
+function mergeSessions(
+  prev: Record<string, SessionTotal> | undefined,
+  bySession: Record<string, number>,
+  now: number,
+): Record<string, SessionTotal> {
+  const merged = { ...(prev ?? {}) };
+  for (const [id, tokens] of Object.entries(bySession)) {
+    merged[id] = { tokens: (merged[id]?.tokens ?? 0) + tokens, updatedAt: now };
+  }
+  // 오래 안 쓴 세션부터 버려 state 크기 제한
+  const recent = Object.entries(merged)
+    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+    .slice(0, MAX_SESSIONS);
+  return Object.fromEntries(recent);
+}
 
-  const { totalDelta, byDay, updatedOffsets, updatedTails } = await scanAllSessions(
+/**
+ * 새 로그를 스캔해 누적·일별·세션 합계에 반영한다. 저장은 호출자 몫이고 lock 안에서 호출해야 한다.
+ * notifiedStage는 건드리지 않는다 — 알림은 Stop hook(tick)만 판단.
+ */
+async function applyScan(
+  state: PromptFuzzState,
+): Promise<{ updated: PromptFuzzState; stage: StageInfo; newTokens: number; changed: boolean }> {
+  const profile = getProfile(state.thresholdProfile);
+  const { totalDelta, byDay, bySession, updatedOffsets, updatedTails } = await scanAllSessions(
     state.lastJsonlOffset,
     state.lastMessageIds,
   );
@@ -52,6 +65,7 @@ async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
     lastJsonlOffset: updatedOffsets,
     lastMessageIds: updatedTails,
     currentStage: stage.id,
+    sessions: mergeSessions(state.sessions, bySession, Date.now()),
   };
 
   // 날짜별 기록은 엔트리 timestamp 기준(자정 걸친 작업 정확). 단계는 오늘 칸에만 반영.
@@ -61,21 +75,61 @@ async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
     updated = updateDailyTokens(updated, tokens, date === today ? stage.id : 'smooth', noon);
   }
   updated = { ...updated, dailyLog: pruneOldEntries(updated.dailyLog) };
-  updated = await updateCurrentSession(updated, hookInput);
 
-  await saveState(updated);
+  const changed =
+    totalDelta.total > 0 ||
+    updated.currentStage !== state.currentStage ||
+    !sameRecord(state.lastJsonlOffset, updatedOffsets, (x, y) => x === y);
+
+  return { updated, stage, newTokens: totalDelta.total, changed };
+}
+
+/**
+ * Stop hook이 호출하는 갱신 함수. 스캔 후 단계 변화를 알림 기준(notifiedStage)과 비교한다.
+ * 상태바가 먼저 currentStage를 올려도 알림이 사라지지 않도록 별도 기준을 둔다.
+ */
+export function tick(): Promise<TickResult> {
+  // 첫 전체 스캔이 길 수 있어 대기 시간을 넉넉히
+  return withStateLock(tickLocked, { timeoutMs: 5000 });
+}
+
+async function tickLocked(): Promise<TickResult> {
+  const state = await loadState();
+  const previousStage = state.notifiedStage ?? state.currentStage;
+
+  const { updated, stage, newTokens } = await applyScan(state);
+  const next: PromptFuzzState = { ...updated, notifiedStage: stage.id };
+  await saveState(next);
 
   return {
-    state: updated,
+    state: next,
     stage,
     stageChanged: stage.id !== previousStage,
     previousStage,
-    newTokens: totalDelta.total,
+    newTokens,
   };
 }
 
 /**
- * 면도 — 카운터를 0으로 리셋하고 이력에 기록한다.
+ * 상태바용 갱신. lock을 기다리지 않고 한 번만 시도 — 바쁘면 StateLockBusyError.
+ * 스캔 결과에 변화가 있을 때만 저장.
+ */
+export function refreshState(): Promise<PromptFuzzState> {
+  return withStateLock(
+    async () => {
+      const state = await loadState();
+      const { updated, changed } = await applyScan(state);
+      if (!changed) return state;
+      await saveState(updated);
+      return updated;
+    },
+    { timeoutMs: 0 },
+  );
+}
+
+/**
+ * 면도 — 직전까지의 새 토큰을 먼저 반영한 뒤 카운터를 0으로 리셋하고 이력에 기록한다.
+ * (선반영 없이 리셋하면 아직 못 읽은 토큰이 면도 직후 다시 자람)
  * JSONL offset은 유지 (이미 읽은 내용을 다시 읽지 않기 위해).
  */
 export function performShave(): Promise<PromptFuzzState> {
@@ -83,14 +137,15 @@ export function performShave(): Promise<PromptFuzzState> {
 }
 
 async function shaveLocked(): Promise<PromptFuzzState> {
-  const state = await loadState();
+  const { updated: scanned } = await applyScan(await loadState());
   let updated: PromptFuzzState = {
-    ...state,
+    ...scanned,
     cumulativeTokens: 0,
     currentStage: 'smooth',
+    notifiedStage: 'smooth',
     shaveHistory: [
-      ...state.shaveHistory,
-      { at: new Date().toISOString(), tokensAtShave: state.cumulativeTokens },
+      ...scanned.shaveHistory,
+      { at: new Date().toISOString(), tokensAtShave: scanned.cumulativeTokens },
     ].slice(-30),
   };
   updated = recordDailyShave(updated);
@@ -108,34 +163,14 @@ export function recordStretchCard(cardId: string): Promise<void> {
 }
 
 /**
- * hookInput 기준으로 현재 세션 누적 토큰을 갱신. session_id가 바뀌면 처음부터 다시 센다.
- * 파일 접근 실패는 무시 — 세션 트래킹은 부가 정보라 렌더링을 막으면 안 됨.
+ * 표시할 세션 토큰. sessionId를 알면 그 세션, 모르면(터미널에서 직접 실행) 가장 최근 활동 세션.
+ * 면도와 무관하게 세션 시작부터의 합계(서브에이전트 포함).
  */
-export async function updateCurrentSession(
-  state: PromptFuzzState,
-  hookInput: HookInput | null,
-): Promise<PromptFuzzState> {
-  if (!hookInput) return state;
-
-  const prev = state.currentSession;
-  const isNewSession = !prev || prev.id !== hookInput.sessionId;
-  const offset = isNewSession ? 0 : prev.offset;
-  const baseTokens = isNewSession ? 0 : prev.tokens;
-
-  try {
-    const { delta, newOffset } = await parseJsonlFile(hookInput.transcriptPath, offset);
-    return {
-      ...state,
-      currentSession: {
-        id: hookInput.sessionId,
-        transcriptPath: hookInput.transcriptPath,
-        tokens: baseTokens + delta.total,
-        offset: newOffset,
-      },
-    };
-  } catch {
-    return state;
-  }
+export function sessionTokensFor(state: PromptFuzzState, sessionId?: string | null): number | null {
+  const sessions = state.sessions ?? {};
+  if (sessionId) return sessions[sessionId]?.tokens ?? null;
+  const latest = Object.values(sessions).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  return latest?.tokens ?? null;
 }
 
 export async function getCurrentState(): Promise<{
