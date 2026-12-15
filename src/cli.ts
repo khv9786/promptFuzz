@@ -124,7 +124,14 @@ statusline
   .description('상태바에서 PromptFuzz 수염을 제거합니다')
   .action(() => statuslineUninstall());
 
+// 예상된 실패(손상 파일·lock 대기)는 스택 없이 메시지만
+const EXPECTED_ERRORS = new Set(['StateCorruptError', 'StateLockBusyError', 'SettingsReadError']);
+
 program.parseAsync().catch((err) => {
-  console.error('Unexpected error:', err);
+  if (err instanceof Error && EXPECTED_ERRORS.has(err.name)) {
+    console.error(chalk.red(err.message));
+  } else {
+    console.error('Unexpected error:', err);
+  }
   process.exit(1);
 });

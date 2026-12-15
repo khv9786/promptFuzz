@@ -1,4 +1,4 @@
-import { loadState, saveState } from './storage.js';
+import { loadState, saveState, withStateLock } from './storage.js';
 import { scanAllSessions } from '../parser/index.js';
 import { parseJsonlFile } from '../parser/jsonl-stream.js';
 import { stageFromTokens } from './stages.js';
@@ -27,7 +27,12 @@ export interface TickResult {
  * @param hookInput Stop hook stdin에서 읽은 session_id/transcript_path. 있으면 현재
  *   세션 누적 토큰도 함께 갱신한다.
  */
-export async function tick(hookInput: HookInput | null = null): Promise<TickResult> {
+export function tick(hookInput: HookInput | null = null): Promise<TickResult> {
+  // 첫 전체 스캔이 길 수 있어 대기 시간을 넉넉히
+  return withStateLock(() => tickLocked(hookInput), { timeoutMs: 5000 });
+}
+
+async function tickLocked(hookInput: HookInput | null): Promise<TickResult> {
   const state = await loadState();
   const previousStage = state.currentStage;
   const profile = getProfile(state.thresholdProfile);
@@ -64,7 +69,11 @@ export async function tick(hookInput: HookInput | null = null): Promise<TickResu
  * 면도 — 카운터를 0으로 리셋하고 이력에 기록한다.
  * JSONL offset은 유지 (이미 읽은 내용을 다시 읽지 않기 위해).
  */
-export async function performShave(): Promise<PromptFuzzState> {
+export function performShave(): Promise<PromptFuzzState> {
+  return withStateLock(shaveLocked);
+}
+
+async function shaveLocked(): Promise<PromptFuzzState> {
   const state = await loadState();
   let updated: PromptFuzzState = {
     ...state,
@@ -80,11 +89,13 @@ export async function performShave(): Promise<PromptFuzzState> {
   return updated;
 }
 
-export async function recordStretchCard(cardId: string): Promise<void> {
-  const state = await loadState();
-  const shown = [...state.stretchCardsShown, cardId].slice(-10);
-  const updated = recordDailyStretch({ ...state, stretchCardsShown: shown });
-  await saveState(updated);
+export function recordStretchCard(cardId: string): Promise<void> {
+  return withStateLock(async () => {
+    const state = await loadState();
+    const shown = [...state.stretchCardsShown, cardId].slice(-10);
+    const updated = recordDailyStretch({ ...state, stretchCardsShown: shown });
+    await saveState(updated);
+  });
 }
 
 /**
@@ -131,9 +142,11 @@ export async function getCurrentState(): Promise<{
  * status 조회 횟수를 1 증가시키고 새 값을 반환.
  * 교육 멘트는 이 값(1부터)으로 결정한다.
  */
-export async function incrementStatusView(): Promise<number> {
-  const state = await loadState();
-  const next = (state.statusViewCount ?? 0) + 1;
-  await saveState({ ...state, statusViewCount: next });
-  return next;
+export function incrementStatusView(): Promise<number> {
+  return withStateLock(async () => {
+    const state = await loadState();
+    const next = (state.statusViewCount ?? 0) + 1;
+    await saveState({ ...state, statusViewCount: next });
+    return next;
+  });
 }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, readFile, open, rename, unlink, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -37,32 +37,124 @@ export async function ensureDir(): Promise<void> {
   }
 }
 
+export class StateCorruptError extends Error {
+  constructor(reason: string) {
+    super(`${STATE_FILE}을 읽을 수 없어 그대로 두었어요. (${reason}) 'promptfuzz reset'으로 초기화할 수 있어요.`);
+    this.name = 'StateCorruptError';
+  }
+}
+
+export class StateLockBusyError extends Error {
+  constructor() {
+    super('다른 PromptFuzz 작업이 진행 중이에요. 잠시 뒤 다시 시도해 주세요.');
+    this.name = 'StateLockBusyError';
+  }
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+// Windows는 상대가 파일을 연 순간 rename/read가 잠깐 실패 — 짧게 재시도
+const TRANSIENT_FS_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+async function retryTransient<T>(op: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await op();
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (i >= attempts || !code || !TRANSIENT_FS_CODES.has(code)) throw err;
+      await sleep(20 * i);
+    }
+  }
+}
+
+/** temp 파일에 쓰고 rename — 쓰는 도중 읽는 쪽에 잘린 파일이 보이지 않게. */
+export async function writeFileAtomic(path: string, data: string, mode = 0o600): Promise<void> {
+  const tmp = `${path}.${process.pid}.tmp`;
+  const handle = await open(tmp, 'w', mode);
+  try {
+    await handle.writeFile(data, 'utf-8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await retryTransient(() => rename(tmp, path));
+  } catch (err) {
+    await unlink(tmp).catch(() => {});
+    throw err;
+  }
+}
+
+// 파일이 없을 때만 초기화 — 읽기 실패를 초기값으로 덮으면 누적·offset이 날아가 다음 tick에 전체 로그를 다시 합산
 export async function loadState(): Promise<PromptFuzzState> {
   await ensureDir();
-  if (!existsSync(STATE_FILE)) {
+
+  let raw: string;
+  try {
+    raw = await retryTransient(() => readFile(STATE_FILE, 'utf-8'));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw new StateCorruptError((err as Error).message);
     const initial = createInitialState();
     await saveState(initial);
     return initial;
   }
 
+  let parsed: unknown;
   try {
-    const raw = await readFile(STATE_FILE, 'utf-8');
-    const parsed = JSON.parse(raw) as PromptFuzzState;
-    return migrate(parsed);
-  } catch {
-    const initial = createInitialState();
-    await saveState(initial);
-    return initial;
+    parsed = JSON.parse(raw.replace(/^﻿/, ''));
+  } catch (err) {
+    throw new StateCorruptError((err as Error).message);
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new StateCorruptError('JSON 객체가 아님');
+  }
+  return migrate(parsed as PromptFuzzState);
 }
 
 export async function saveState(state: PromptFuzzState): Promise<void> {
   await ensureDir();
-  await writeFile(STATE_FILE, JSON.stringify(state, null, 2), { mode: 0o600 });
+  await writeFileAtomic(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+const LOCK_STALE_MS = 30_000; // 비정상 종료로 남은 lock 회수 기준
+const LOCK_POLL_MS = 25;
+
+/**
+ * 읽기-변경-저장 구간 직렬화. 상태바(2초)와 Stop hook이 서로의 변경(면도 등)을 덮지 않게 함.
+ * timeoutMs 0이면 한 번만 시도 — 상태바처럼 기다릴 수 없는 호출용.
+ *
+ * @throws StateLockBusyError 제한 시간 안에 lock을 못 잡음
+ */
+export async function withStateLock<T>(
+  fn: () => Promise<T>,
+  opts: { timeoutMs?: number } = {},
+): Promise<T> {
+  const lockFile = `${STATE_FILE}.lock`;
+  const deadline = Date.now() + (opts.timeoutMs ?? 2000);
+  await ensureDir();
+
+  for (;;) {
+    try {
+      const handle = await open(lockFile, 'wx', 0o600);
+      await handle.close();
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const age = await stat(lockFile).then((s) => Date.now() - s.mtimeMs, () => 0);
+      if (age > LOCK_STALE_MS) {
+        await unlink(lockFile).catch(() => {});
+        continue;
+      }
+      if (Date.now() >= deadline) throw new StateLockBusyError();
+      await sleep(LOCK_POLL_MS);
+    }
+  }
+
   try {
-    await chmod(STATE_FILE, 0o600);
-  } catch {
-    // 일부 환경(Windows 등)에선 무시
+    return await fn();
+  } finally {
+    await unlink(lockFile).catch(() => {});
   }
 }
 

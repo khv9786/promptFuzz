@@ -1,10 +1,11 @@
 import { getCurrentState, incrementStatusView, updateCurrentSession } from '../state/index.js';
 import { isInstalled } from '../hooks/manager.js';
 import { tick } from '../state/index.js';
-import { saveState } from '../state/storage.js';
+import { loadState, saveState, withStateLock } from '../state/storage.js';
 import { readHookInput } from '../parser/hookInput.js';
 import { getLocalDateString } from '../state/dailyLog.js';
-import { getStage, STAGE_ORDER, randomMessage } from '../state/stages.js';
+import { getStage, STAGE_ORDER, randomMessage, stageFromTokens } from '../state/stages.js';
+import { getProfile } from '../state/profiles.js';
 import { stageColor, theme } from '../ui/theme.js';
 import { computeWeeklySummary, trendArrow } from '../state/weeklySummary.js';
 import { educationHint } from '../ui/educationHint.js';
@@ -36,10 +37,22 @@ async function renderLine(): Promise<void> {
   let { state, stage } = await getCurrentState();
   const hookInput = await readHookInput(process.stdin);
   if (hookInput) {
-    const updated = await updateCurrentSession(state, hookInput);
-    if (updated !== state) {
-      await saveState(updated);
-      state = updated;
+    try {
+      // lock 안에서 최신 상태를 다시 읽어, 그 사이의 면도·tick 결과를 덮지 않음
+      state = await withStateLock(async () => {
+        const latest = await loadState();
+        const updated = await updateCurrentSession(latest, hookInput);
+        const prev = latest.currentSession;
+        const next = updated.currentSession;
+        if (next && (!prev || prev.id !== next.id || prev.tokens !== next.tokens || prev.offset !== next.offset)) {
+          await saveState(updated);
+        }
+        return updated;
+      }, { timeoutMs: 0 });
+      stage = stageFromTokens(state.cumulativeTokens, getProfile(state.thresholdProfile));
+    } catch (err) {
+      // 다른 작업이 lock 중이면 저장 없이 이번 표시만 — 2초 뒤 다시 갱신됨
+      if ((err as Error).name !== 'StateLockBusyError') throw err;
     }
   }
   // Claude Code v2.1.153+가 COLUMNS로 상태바 폭을 알려준다. 그 폭에 맞춰 적응.
@@ -66,7 +79,13 @@ export async function statusCommand(opts: StatusOptions = {}): Promise<void> {
   // tick()을 호출하지 않음 → JSONL 스캔/상태 변경 없는 순수 읽기.
   // (Stop hook이 이미 state를 최신으로 유지하므로 상태바는 읽기만 하면 됨.)
   if (opts.line) {
-    await renderLine();
+    try {
+      await renderLine();
+    } catch (err) {
+      // 상태바는 스택 대신 한 줄 안내 — 클래스 import 없이 name으로 판별(테스트 모킹 호환)
+      if ((err as Error).name !== 'StateCorruptError') throw err;
+      console.log('PromptFuzz ⚠ 상태 파일 확인 필요 (promptfuzz status)');
+    }
     return;
   }
 

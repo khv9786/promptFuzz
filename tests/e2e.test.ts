@@ -15,6 +15,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('../src/state/storage.js', () => ({
   ensureDir: vi.fn(async () => {}),
+  withStateLock: vi.fn(async (fn: () => Promise<unknown>) => fn()),
   loadState: vi.fn(async () => hoisted.state.current!),
   saveState: vi.fn(async (s: PromptFuzzState) => {
     hoisted.state.current = s;

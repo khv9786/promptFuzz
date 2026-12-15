@@ -1,4 +1,4 @@
-import { loadState, saveState } from '../state/storage.js';
+import { loadState, saveState, withStateLock } from '../state/storage.js';
 import { stageFromTokens } from '../state/stages.js';
 import { PROFILES, getProfile, isValidProfileId } from '../state/profiles.js';
 import { parseQuietHours, formatQuietHours } from '../state/quietHours.js';
@@ -64,8 +64,10 @@ async function changeQuietHours(raw: string): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const state = await loadState();
-  await saveState({ ...state, quietHours: parsed });
+  await withStateLock(async () => {
+    const state = await loadState();
+    await saveState({ ...state, quietHours: parsed });
+  });
   if (parsed === null) {
     console.log(theme.success('✓ 침묵 시간대를 해제했습니다.'));
   } else {
@@ -108,10 +110,13 @@ async function changeProfile(raw: string): Promise<void> {
     return;
   }
 
-  const state = await loadState();
   const profile = getProfile(id as ProfileId);
-  const stage = stageFromTokens(state.cumulativeTokens, profile);
-  await saveState({ ...state, thresholdProfile: id as ProfileId, currentStage: stage.id });
+  const { state, stage } = await withStateLock(async () => {
+    const latest = await loadState();
+    const next = stageFromTokens(latest.cumulativeTokens, profile);
+    await saveState({ ...latest, thresholdProfile: id as ProfileId, currentStage: next.id });
+    return { state: latest, stage: next };
+  });
 
   console.log(theme.success(`✓ 프로필을 '${id}'로 변경했습니다.`));
   console.log(
