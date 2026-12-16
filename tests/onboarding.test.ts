@@ -18,6 +18,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('../src/state/storage.js', () => ({
   ensureDir: vi.fn(async () => {}),
+  withStateLock: vi.fn(async (fn: () => Promise<unknown>) => fn()),
   loadState: vi.fn(async () => hoisted.state.current!),
   saveState: vi.fn(async (s: PromptFuzzState) => {
     hoisted.state.current = s;
@@ -152,6 +153,63 @@ describe('runOnboardingShave', () => {
     expect(hoisted.state.current!.cumulativeTokens).toBe(0);
     expect(hoisted.state.current!.currentStage).toBe('smooth');
     expect(hoisted.state.current!.onboardingShaveDone).toBe(true);
+  });
+
+  /** 질문 두 개(면도 여부, 프로필)에 차례로 답하는 대화형 실행. */
+  async function runWithAnswers(answers: string[], beforeAnswer: () => void = () => {}) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let i = 0;
+    output.on('data', (c) => {
+      const text = c.toString();
+      if (text === '  > ' || text.includes('선택 (Enter')) {
+        const answer = answers[i++];
+        setTimeout(() => {
+          beforeAnswer();
+          input.write(`${answer}\n`);
+        }, 10);
+      }
+    });
+    return runOnboardingShave({ output, input, isTTY: true });
+  }
+
+  it('"이대로 두고 시작"은 알림 기준도 맞춰 첫 tick의 가짜 알림을 막는다', async () => {
+    hoisted.state.current = baseState({ notifiedStage: 'smooth' });
+    hoisted.scan.current = {
+      totalDelta: { inputTokens: 6_000_000, outputTokens: 0, total: 6_000_000 },
+      updatedOffsets: {},
+    };
+
+    const r = await runWithAnswers(['s', '2']);
+
+    expect(r.choice).toBe('keep');
+    expect(hoisted.state.current!.currentStage).toBe('hermit');
+    expect(hoisted.state.current!.notifiedStage).toBe('hermit');
+  });
+
+  it('온보딩 면도는 알림 기준을 매끈으로 되돌린다', async () => {
+    hoisted.state.current = baseState({ notifiedStage: 'hermit', currentStage: 'hermit' });
+    hoisted.scan.current = {
+      totalDelta: { inputTokens: 6_000_000, outputTokens: 0, total: 6_000_000 },
+      updatedOffsets: {},
+    };
+
+    await runOnboardingShave({ output: new PassThrough(), input: new PassThrough(), isTTY: false });
+
+    expect(hoisted.state.current!.notifiedStage).toBe('smooth');
+  });
+
+  it('질문을 기다리는 동안 다른 프로세스가 저장한 값을 덮지 않는다', async () => {
+    hoisted.scan.current = {
+      totalDelta: { inputTokens: 6_000_000, outputTokens: 0, total: 6_000_000 },
+      updatedOffsets: {},
+    };
+
+    await runWithAnswers(['', '2'], () => {
+      hoisted.state.current = { ...hoisted.state.current!, quietHours: { start: 23, end: 7 } };
+    });
+
+    expect(hoisted.state.current!.quietHours).toEqual({ start: 23, end: 7 });
   });
 
   it('두 번 호출해도 두 번째는 skip-silent (재발동 방지)', async () => {

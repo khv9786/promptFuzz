@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { theme } from '../ui/theme.js';
-import { loadState, saveState } from './storage.js';
+import { loadState, saveState, withStateLock } from './storage.js';
 import { scanAllSessions, CLAUDE_PROJECTS_DIR } from '../parser/index.js';
 import { stageFromTokens } from './stages.js';
 import { getProfile, isValidProfileId } from './profiles.js';
@@ -77,20 +77,35 @@ export async function runOnboardingShave(
 
   output.write(theme.dim('  당신의 토큰 히스토리를 확인 중...\n'));
 
-  const { totalDelta, updatedOffsets } = await scanAllSessions(state.lastJsonlOffset);
-  const cumulative = state.cumulativeTokens + totalDelta.total;
+  // 스캔 + 누적 반영. 저장까지 하는 경로는 lock 안에서 호출
+  const scanInto = async (base: PromptFuzzState): Promise<PromptFuzzState> => {
+    const scan = await scanAllSessions(base.lastJsonlOffset, base.lastMessageIds);
+    return {
+      ...base,
+      cumulativeTokens: base.cumulativeTokens + scan.totalDelta.total,
+      lastJsonlOffset: scan.updatedOffsets,
+      lastMessageIds: scan.updatedTails,
+    };
+  };
+
+  const preview = await scanInto(state);
+  const cumulative = preview.cumulativeTokens;
   const stage = stageFromTokens(cumulative, profile);
 
   if (cumulative < ONBOARDING_THRESHOLD) {
-    const silent: PromptFuzzState = {
-      ...state,
-      cumulativeTokens: cumulative,
-      lastJsonlOffset: updatedOffsets,
-      currentStage: stage.id,
-      onboardingShaveDone: true,
+    const silent = await withStateLock(async () => {
+      const scanned = await scanInto(await loadState());
+      const id = stageFromTokens(scanned.cumulativeTokens, profile).id;
+      const next = { ...scanned, currentStage: id, notifiedStage: id, onboardingShaveDone: true };
+      await saveState(next);
+      return next;
+    });
+    return {
+      choice: 'skip-silent',
+      tokens: silent.cumulativeTokens,
+      stage: stageFromTokens(silent.cumulativeTokens, profile),
+      profile: state.thresholdProfile,
     };
-    await saveState(silent);
-    return { choice: 'skip-silent', tokens: cumulative, stage, profile: state.thresholdProfile };
   }
 
   renderShockScreen(output, cumulative, stage);
@@ -102,37 +117,48 @@ export async function runOnboardingShave(
     ? await promptProfileChoice(input, output, state.thresholdProfile)
     : state.thresholdProfile;
 
-  const base: PromptFuzzState = {
-    ...state,
-    onboardingShaveDone: true,
-    thresholdProfile: chosenProfile,
-  };
-
+  // lock은 질문이 끝난 뒤에만 잡고, 그 사이 다른 프로세스의 변경이 남도록 최신 상태를 다시 읽음
+  // notifiedStage를 함께 맞추지 않으면 첫 tick이 온보딩 결과를 "자랐다"고 알림
   if (choice === 'shave') {
-    const fresh = await skipToEnd();
-    const shaved: PromptFuzzState = {
-      ...base,
-      cumulativeTokens: 0,
-      lastJsonlOffset: fresh,
-      currentStage: 'smooth',
-    };
-    await saveState(shaved);
+    await withStateLock(async () => {
+      const latest = await loadState();
+      await saveState({
+        ...latest,
+        onboardingShaveDone: true,
+        thresholdProfile: chosenProfile,
+        cumulativeTokens: 0,
+        lastJsonlOffset: await skipToEnd(),
+        lastMessageIds: {},
+        currentStage: 'smooth',
+        notifiedStage: 'smooth',
+      });
+    });
     output.write('\n' + theme.success('  🪒 매끈! 새 출발입니다.') + '\n');
     output.write(theme.dim(`  프로필: ${chosenProfile}\n\n`));
     return { choice: 'shave', tokens: 0, stage: stageFromTokens(0, getProfile(chosenProfile)), profile: chosenProfile };
   }
 
-  const keptStage = stageFromTokens(cumulative, getProfile(chosenProfile));
-  const kept: PromptFuzzState = {
-    ...base,
-    cumulativeTokens: cumulative,
-    lastJsonlOffset: updatedOffsets,
-    currentStage: keptStage.id,
-  };
-  await saveState(kept);
+  const kept = await withStateLock(async () => {
+    const scanned = await scanInto(await loadState());
+    const id = stageFromTokens(scanned.cumulativeTokens, getProfile(chosenProfile)).id;
+    const next = {
+      ...scanned,
+      onboardingShaveDone: true,
+      thresholdProfile: chosenProfile,
+      currentStage: id,
+      notifiedStage: id,
+    };
+    await saveState(next);
+    return next;
+  });
   output.write('\n' + theme.warning('  🦔 좋아요. 진짜를 직시하세요.') + '\n');
   output.write(theme.dim(`  프로필: ${chosenProfile}\n\n`));
-  return { choice: 'keep', tokens: cumulative, stage: keptStage, profile: chosenProfile };
+  return {
+    choice: 'keep',
+    tokens: kept.cumulativeTokens,
+    stage: stageFromTokens(kept.cumulativeTokens, getProfile(chosenProfile)),
+    profile: chosenProfile,
+  };
 }
 
 function renderShockScreen(
