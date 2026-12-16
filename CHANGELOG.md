@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `reset`이 상태바(statusLine)를 지우지 않아, 남은 상태바가 삭제한 `~/.promptfuzz/`를 2초마다 다시 만들던 문제 수정. `reset`과 `uninstall`이 Stop hook과 PromptFuzz 상태바를 함께 제거한다(남의 statusLine은 보존). 한 번 읽고 한 번 백업·쓰기하므로 백업이 항상 제거 전 원본이다. `settings.json`을 읽을 수 없으면 `reset`은 경고 후 데이터 삭제만 진행한다(손상 복구용).
 - Windows에서 lock 파일이 막 삭제되는 순간 `EPERM`으로 상태 갱신이 실패할 수 있던 문제 수정(바쁨으로 처리해 재시도).
 
+- 단계 상승 알림("수염이 자랐어요")이 Claude Code 화면에 표시되지 않던 문제 수정. Stop hook의 일반 stdout은 사용자에게 보이지 않아, `tick`이 `systemMessage` JSON으로 출력하도록 변경.
+
 ### Changed
 
 - `uninstall`이 hook뿐 아니라 PromptFuzz 상태바도 제거한다.

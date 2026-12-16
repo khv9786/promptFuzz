@@ -82,6 +82,14 @@ describe('tickCommand 출력', () => {
     Object.defineProperty(process.stdin, 'isTTY', { value: origIsTTY, configurable: true });
   });
 
+  /** stdout은 Claude Code가 파싱할 JSON 한 줄이어야 함. */
+  function systemMessage(): string {
+    expect(logs).toHaveLength(1);
+    const parsed = JSON.parse(logs[0]!) as { systemMessage: string };
+    expect(Object.keys(parsed)).toEqual(['systemMessage']);
+    return parsed.systemMessage;
+  }
+
   // medium 프로필 임계치: stubble 50K / bushy 300K / rugged 1.5M / hermit 5M
 
   it('단계 변화가 없으면 아무것도 출력하지 않는다', async () => {
@@ -117,8 +125,7 @@ describe('tickCommand 출력', () => {
 
     await tickCommand();
 
-    const out = logs.join('\n');
-    expect(out).toContain('━');
+    const out = systemMessage();
     expect(out).toContain('수염이 자랐어요');
     expect(out).toContain('매끈');
     expect(out).toContain('까끌까끌');
@@ -141,12 +148,57 @@ describe('tickCommand 출력', () => {
 
     await tickCommand();
 
-    const out = logs.join('\n');
-    expect(out).toContain('━');
+    const out = systemMessage();
     expect(out).toContain('수염이 자랐어요');
     expect(out).toContain('까끌까끌');
     expect(out).toContain('따갑따갑');
     expect(out).toContain('promptfuzz shave');
     expect(out).toContain('💡');
+  });
+
+  it.each([
+    ['', true],
+    ['1', false],
+  ])('NO_COLOR=%j이면 색상 %s, 구분선은 항상 없음', async (noColor, colored) => {
+    vi.stubEnv('NO_COLOR', noColor);
+    chalk.level = 0; // hook 환경(stdout 파이프)과 동일하게
+    hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'stubble' });
+    hoisted.scan.current = {
+      totalDelta: { inputTokens: 1_450_001, outputTokens: 0, total: 1_450_001 },
+      byDay: {},
+      bySession: {},
+      updatedOffsets: {},
+      updatedTails: {},
+    };
+
+    try {
+      await tickCommand();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    const out = systemMessage();
+    expect(out.includes('\u001b[')).toBe(colored);
+    expect(out).not.toContain('━');
+  });
+
+  it('PROMPTFUZZ_COMPACT=1이면 systemMessage가 한 줄', async () => {
+    vi.stubEnv('PROMPTFUZZ_COMPACT', '1');
+    hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'stubble' });
+    hoisted.scan.current = {
+      totalDelta: { inputTokens: 1_450_001, outputTokens: 0, total: 1_450_001 },
+      byDay: {},
+      bySession: {},
+      updatedOffsets: {},
+      updatedTails: {},
+    };
+
+    try {
+      await tickCommand();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(systemMessage().split('\n')).toHaveLength(1);
   });
 });
