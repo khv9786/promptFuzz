@@ -151,6 +151,19 @@ describe('구 방식 데이터 재구성', () => {
     expect(state.lastJsonlOffset['/gone/deleted.jsonl']).toBeUndefined();
   });
 
+  it('상태바 갱신은 재구성을 하지 않고 tick에 맡긴다', async () => {
+    await writeLegacyState();
+    await writeLogs();
+
+    const shown = await refreshState();
+    expect(shown.countingVersion).toBe(1);
+    expect(shown.cumulativeTokens).toBe(9_999_999);
+
+    const { state } = await tick();
+    expect(state.countingVersion).toBe(2);
+    expect(state.cumulativeTokens).toBe(80_000);
+  });
+
   it('재구성은 한 번만 일어나고 이후엔 증분으로 이어진다', async () => {
     await writeLegacyState();
     await writeLogs();

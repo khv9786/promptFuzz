@@ -86,7 +86,7 @@ async function runInteractive(before: PromptFuzzState): Promise<void> {
         milestone: milestoneLabel(projectedShaveCount),
         buddyOneLiner: pickPostShaveOneLiner(),
         onShaved: () => {
-          void performShave();
+          reportSaveFailure(performShave());
         },
         onCompleted: () => {
           app.unmount();
@@ -109,6 +109,14 @@ async function runInteractive(before: PromptFuzzState): Promise<void> {
   await runStretchCardModal(ink, React, StretchCard, before.stretchCardsShown);
 }
 
+/** UI 콜백에서 기다리지 않는 저장용 — lock 대기 초과 등이 unhandled rejection이 되지 않게. */
+function reportSaveFailure(saving: Promise<unknown>): void {
+  saving.catch((err: unknown) => {
+    console.error(theme.warning(`⚠ 기록을 저장하지 못했어요. ${err instanceof Error ? err.message : String(err)}`));
+    process.exitCode = 1;
+  });
+}
+
 async function runStretchCardModal(
   ink: typeof import('ink'),
   React: typeof import('react'),
@@ -123,7 +131,7 @@ async function runStretchCardModal(
         initialCard,
         pickNext: (excludeId: string) => randomStretchCard([...shown, excludeId]),
         onComplete: (cardId: string) => {
-          void recordStretchCard(cardId);
+          reportSaveFailure(recordStretchCard(cardId));
           app.unmount();
           resolve();
         },

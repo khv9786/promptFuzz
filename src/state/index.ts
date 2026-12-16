@@ -195,6 +195,8 @@ export function refreshState(): Promise<PromptFuzzState> {
   return withStateLock(
     async () => {
       const state = await loadState();
+      // 1회 재구성은 오래 걸릴 수 있고 상태바 프로세스는 도중에 취소됨 — tick·status에 맡김
+      if ((state.countingVersion ?? COUNTING_VERSION) < COUNTING_VERSION) return state;
       const { updated, changed } = await applyScan(state);
       if (!changed) return state;
       await saveState(updated);

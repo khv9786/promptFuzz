@@ -29,6 +29,25 @@ vi.mock('../src/parser/index.js', () => ({
   CLAUDE_PROJECTS_DIR: '/__nonexistent_for_test__',
 }));
 
+// 대화형 흐름용: 화면 없이 콜백만 즉시 진행시키는 ink 대역
+type InkProps = { onShaved?: () => void; onCompleted?: () => void; onAbort: () => void };
+vi.mock('ink', () => ({
+  render: (el: { props: InkProps }) => {
+    setTimeout(() => {
+      if (el.props.onCompleted) {
+        el.props.onShaved?.();
+        el.props.onCompleted();
+      } else {
+        el.props.onAbort();
+      }
+    });
+    return { unmount: () => {}, waitUntilExit: async () => {} };
+  },
+}));
+vi.mock('../src/ui/ShaveGame.js', () => ({ ShaveGame: () => null }));
+vi.mock('../src/ui/StretchCard.js', () => ({ StretchCard: () => null }));
+
+import { withStateLock } from '../src/state/storage.js';
 import { shaveCommand } from '../src/commands/shave.js';
 import {
   reduceShave,
@@ -103,6 +122,26 @@ describe('shaveCommand 비대화형', () => {
     const out = logs.join('\n');
     expect(out).toContain('이미 매끈해요');
     expect(out).toContain('🧘');
+  });
+});
+
+describe('shaveCommand 대화형', () => {
+  it('저장이 lock 대기 초과로 실패해도 크래시 없이 안내한다', async () => {
+    hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'bushy' });
+    vi.mocked(withStateLock).mockRejectedValueOnce(new Error('다른 작업이 진행 중'));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await shaveCommand({ isTTY: true });
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      expect(String(errSpy.mock.calls[0]![0])).toContain('기록을 저장하지 못했어요');
+      expect(process.exitCode).toBe(1);
+    } finally {
+      logSpy.mockRestore();
+      errSpy.mockRestore();
+      process.exitCode = 0;
+    }
   });
 });
 
