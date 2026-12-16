@@ -1,4 +1,4 @@
-import { installHook } from '../hooks/manager.js';
+import { installHook, isShortcutInstalled } from '../hooks/manager.js';
 import { ensureDir } from '../state/storage.js';
 import { runOnboardingShave } from '../state/onboarding.js';
 import { theme } from '../ui/theme.js';
@@ -10,6 +10,7 @@ export async function installCommand(): Promise<void> {
     const { alreadyInstalled } = await installHook();
     if (alreadyInstalled) {
       console.log(theme.warning('이미 설치되어 있습니다. ') + theme.dim('promptfuzz status로 확인해보세요.'));
+      await printShortcutHint();
       return;
     }
     console.log(theme.success('✓ PromptFuzz가 Claude Code에 연결되었습니다.'));
@@ -22,8 +23,16 @@ export async function installCommand(): Promise<void> {
     await runOnboardingShave();
 
     console.log('  다음 단계: ' + theme.info('promptfuzz status'));
+    await printShortcutHint();
   } catch (err) {
     console.error(theme.danger('설치 실패:'), err instanceof Error ? err.message : err);
     process.exitCode = 1;
   }
+}
+
+async function printShortcutHint(): Promise<void> {
+  if (await isShortcutInstalled()) return;
+  console.log();
+  console.log(theme.dim('  💡 Claude Code 입력창에서 바로 "면도"라고 치고 싶다면:'));
+  console.log('     ' + theme.info('promptfuzz shortcut install'));
 }
