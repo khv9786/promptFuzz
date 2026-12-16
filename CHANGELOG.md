@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-16
+
 ### Fixed
 
 - **토큰 집계 정정**: 같은 `message.id`가 content 블록마다 여러 줄로 기록돼 약 2.35배 중복 합산되던 문제와, 전체의 약 94%를 차지하는 cache 읽기 토큰이 포함돼 수치가 과대하던 문제를 수정. 이제 `input + cache 생성 + output`만 중복 없이 센다.

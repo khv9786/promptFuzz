@@ -41,18 +41,20 @@ Claude Code 세션
 "promptfuzz tick"
         │
         ▼
-commands/tick.ts  →  state/index.ts::tick()
+commands/tick.ts  →  state/index.ts::tick()      (withStateLock 안에서 실행)
                          │
-                         ├──→  parser/index.ts::scanAllSessions(lastOffsets)
-                         │         └──→  parser/jsonl-stream.ts::parseJsonlFile(file, fromOffset)
-                         │                     ↑ usage만 추출, 본문 즉시 폐기
+                         ├──→  parser/index.ts::scanAllSessions(offsets, tails)
+                         │         └──→  parser/jsonl-stream.ts::parseJsonlFile(file, fromOffset, tailIds)
+                         │                     ↑ usage만 추출, message.id 중복 제거, cache 읽기 제외
                          │
                          ├──→  state/stages.ts::stageFromTokens(cumulative)
                          │
-                         └──→  state/storage.ts::saveState()  →  ~/.promptfuzz/state.json (0600)
+                         └──→  state/storage.ts::saveState()  →  ~/.promptfuzz/state.json (0600, 원자적)
+        단계가 오르면 stdout에 {"systemMessage": ...} 출력 (일반 stdout은 화면에 안 보임)
 
-"promptfuzz status"  →  state/index.ts::tick() → getCurrentState() → chalk 렌더링
-"promptfuzz shave"   →  state/index.ts::performShave() → 스트레칭 카드 1장
+"promptfuzz status"        →  state/index.ts::tick() → getCurrentState() → chalk 렌더링
+"promptfuzz status --line" →  state/index.ts::refreshState() (lock 1회 시도, 알림 판단 X)
+"promptfuzz shave"         →  state/index.ts::performShave() (선스캔 후 리셋) → 스트레칭 카드 1장
 "promptfuzz install" →  hooks/manager.ts::installHook() → state/onboarding.ts::runOnboardingShave()
 ```
 
@@ -60,18 +62,20 @@ commands/tick.ts  →  state/index.ts::tick()
 
 ```ts
 // parser
-parseJsonlFile(filePath, fromOffset): { delta: UsageDelta, newOffset: number }
-scanAllSessions(previousOffsets): { totalDelta, updatedOffsets }
+parseJsonlFile(filePath, fromOffset, previousIds, cutoffMs?): { delta, byDay, newOffset, tailIds, sinceCutoff }
+scanAllSessions(previousOffsets, previousTails, cutoffMs?): { totalDelta, byDay, bySession, sessionMtimes, sinceCutoff, updatedOffsets, updatedTails }
 
 // state
+withStateLock(fn, { timeoutMs? }): T   // 읽기-변경-저장은 이 안에서
 tick(): { state, stage, stageChanged, previousStage, newTokens }
+refreshState(): PromptFuzzState        // 상태바용
 performShave(): PromptFuzzState
 stageFromTokens(tokens): StageInfo
 runOnboardingShave(opts?): { choice: 'shave' | 'keep' | 'skip-silent' }
 
 // hooks
 installHook(): { alreadyInstalled: boolean }
-uninstallHook(): void
+uninstallAll(): { hookRemoved: boolean, statusLineRemoved: boolean }
 isInstalled(): boolean
 ```
 
