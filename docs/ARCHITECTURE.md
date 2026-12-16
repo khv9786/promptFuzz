@@ -55,6 +55,8 @@ commands/tick.ts  →  state/index.ts::tick()      (withStateLock 안에서 실�
 "promptfuzz status"        →  state/index.ts::tick() → getCurrentState() → chalk 렌더링
 "promptfuzz status --line" →  state/index.ts::refreshState() (lock 1회 시도, 알림 판단 X)
 "promptfuzz shave"         →  state/index.ts::performShave() (선스캔 후 리셋) → 스트레칭 카드 1장
+"promptfuzz prompt"        →  UserPromptSubmit hook. 단축어 완전 일치 시 {"decision":"block","reason":...},
+                              그 외·오류는 출력 없이 종료 (입력 통과)
 "promptfuzz install" →  hooks/manager.ts::installHook() → state/onboarding.ts::runOnboardingShave()
 ```
 
@@ -75,7 +77,9 @@ runOnboardingShave(opts?): { choice: 'shave' | 'keep' | 'skip-silent' }
 
 // hooks
 installHook(): { alreadyInstalled: boolean }
-uninstallAll(): { hookRemoved: boolean, statusLineRemoved: boolean }
+installShortcut(): { alreadyInstalled: boolean }
+uninstallShortcut(): { removed: boolean }
+uninstallAll(): { hookRemoved, shortcutRemoved, statusLineRemoved }
 isInstalled(): boolean
 ```
 

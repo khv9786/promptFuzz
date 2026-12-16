@@ -1,0 +1,130 @@
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { mkdir, writeFile, rm } from 'node:fs/promises';
+
+// 실제 파서·storage를 임시 홈에서 검증 (~/.claude, ~/.promptfuzz 미접촉)
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>();
+  const fakeHome = `${actual.tmpdir()}/promptfuzz-prompt-${process.pid}-${Date.now()}`;
+  return { ...actual, homedir: () => fakeHome };
+});
+
+import { homedir } from 'node:os';
+import { PROMPTFUZZ_DIR, STATE_FILE, loadState } from '../src/state/storage.js';
+import { CLAUDE_PROJECTS_DIR } from '../src/parser/index.js';
+import { matchShortcut, promptCommand } from '../src/commands/prompt.js';
+
+const PROJECT = `${CLAUDE_PROJECTS_DIR}/p1`;
+
+let logs: string[];
+let spy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(async () => {
+  if (!PROMPTFUZZ_DIR.includes('promptfuzz-prompt-')) throw new Error('homedir 모킹 실패');
+  await rm(homedir(), { recursive: true, force: true });
+  await mkdir(PROJECT, { recursive: true });
+  await loadState();
+  logs = [];
+  spy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+    logs.push(args.map(String).join(' '));
+  });
+});
+
+afterEach(() => {
+  spy.mockRestore();
+});
+
+afterAll(async () => {
+  await rm(homedir(), { recursive: true, force: true });
+});
+
+async function grow(tokens: number): Promise<void> {
+  const line = JSON.stringify({
+    timestamp: new Date().toISOString(),
+    message: { id: 'm1', usage: { input_tokens: tokens, output_tokens: 0 } },
+  });
+  await writeFile(`${PROJECT}/sess-a.jsonl`, line + '\n');
+}
+
+async function* stdin(raw: string): AsyncGenerator<string> {
+  yield raw;
+}
+
+const send = (prompt: string) => promptCommand({ input: stdin(JSON.stringify({ prompt })) });
+
+function blockedReason(): string {
+  expect(logs).toHaveLength(1);
+  const out = JSON.parse(logs[0]!) as { decision: string; reason: string };
+  expect(out.decision).toBe('block');
+  return out.reason;
+}
+
+describe('matchShortcut', () => {
+  it.each([
+    ['면도', 'shave'],
+    ['  면도\n', 'shave'],
+    ['면도'.normalize('NFD'), 'shave'], // macOS 조합형 한글
+    ['수염', 'status'],
+  ])('%j → %s', (input, expected) => {
+    expect(matchShortcut(input)).toBe(expected);
+  });
+
+  it.each(['', '면도 기능 고쳐줘', '면도해줘', '수염이 안 자라', '면도\n그리고 테스트 돌려', 'shave', 'toString', 'constructor'])(
+    '%j → 통과',
+    (input) => {
+      expect(matchShortcut(input)).toBeNull();
+    },
+  );
+});
+
+describe('promptCommand', () => {
+  it('단축어가 아니면 아무것도 출력하지 않는다', async () => {
+    await send('면도 기능 고쳐줘');
+    expect(logs).toEqual([]);
+  });
+
+  it.each(['', 'not json', 'null', '{}', '{"prompt":42}'])('잘못된 stdin(%j)은 통과', async (raw) => {
+    await promptCommand({ input: stdin(raw) });
+    expect(logs).toEqual([]);
+  });
+
+  it('"면도"는 수염을 리셋하고 스트레칭 카드를 reason으로 보여준다', async () => {
+    await grow(400_000);
+
+    await send('면도');
+
+    const reason = blockedReason();
+    expect(reason).toContain('매끈해졌어요');
+    expect(reason).toContain('( =_= )'); // 면도 직전(북슬북슬) 얼굴
+    expect(reason).toContain('🧘');
+    const state = await loadState();
+    expect(state.cumulativeTokens).toBe(0);
+    expect(state.shaveHistory).toHaveLength(1);
+    expect(state.stretchCardsShown).toHaveLength(1);
+  });
+
+  it('이미 매끈하면 면도 이력 없이 카드만', async () => {
+    await send('면도');
+
+    expect(blockedReason()).toContain('이미 매끈해요');
+    const state = await loadState();
+    expect(state.shaveHistory).toHaveLength(0);
+    expect(state.stretchCardsShown).toHaveLength(1);
+  });
+
+  it('"수염"은 상태만 보여주고 면도하지 않는다', async () => {
+    await grow(400_000);
+
+    await send('수염');
+
+    expect(blockedReason()).toContain('400,000');
+    const state = await loadState();
+    expect(state.cumulativeTokens).toBe(400_000);
+    expect(state.shaveHistory).toHaveLength(0);
+  });
+
+  it('내부 오류(손상된 state)면 막지 않고 통과시킨다', async () => {
+    await writeFile(STATE_FILE, '{broken');
+    await send('면도');
+    expect(logs).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 
 export const CLAUDE_SETTINGS = join(homedir(), '.claude', 'settings.json');
 export const HOOK_COMMAND = 'promptfuzz tick';
+export const SHORTCUT_COMMAND = 'promptfuzz prompt';
 /** 우리가 설치하는 statusLine 명령 문자열 (식별 기준). */
 export const PROMPTFUZZ_STATUSLINE_COMMAND = 'promptfuzz status --line';
 
@@ -97,40 +98,51 @@ export async function backupSettings(): Promise<void> {
   await copyFile(CLAUDE_SETTINGS, backup);
 }
 
-/**
- * 우리 hook을 추가한다. 기존 hook은 그대로 보존.
- */
-export async function installHook(): Promise<{ alreadyInstalled: boolean }> {
+function hasHook(settings: ClaudeSettings, event: string, command: string): boolean {
+  return Boolean(settings.hooks?.[event]?.some((m) => m.hooks?.some((h) => h.command === command)));
+}
+
+/** 지정한 이벤트에 우리 hook을 추가한다. 기존 hook은 그대로 보존. */
+async function addHook(event: string, command: string): Promise<{ alreadyInstalled: boolean }> {
   const settings = await readSettings();
-
-  settings.hooks ??= {};
-  settings.hooks.Stop ??= [];
-
-  const ourEntry: HookEntry = { type: 'command', command: HOOK_COMMAND };
-
-  for (const matcher of settings.hooks.Stop) {
-    if (matcher.hooks?.some((h) => h.command === HOOK_COMMAND)) {
-      return { alreadyInstalled: true };
-    }
-  }
+  if (hasHook(settings, event, command)) return { alreadyInstalled: true };
 
   // 실제로 바꿀 때만 백업 — 재설치가 원본 백업을 덮지 않게
   await backupSettings();
-  settings.hooks.Stop.push({ hooks: [ourEntry] });
+  settings.hooks ??= {};
+  (settings.hooks[event] ??= []).push({ hooks: [{ type: 'command', command }] });
   await writeSettings(settings);
   return { alreadyInstalled: false };
 }
 
-/** settings에서 우리 Stop hook만 제거(다른 hook 보존). 제거했으면 true. */
-function stripHook(settings: ClaudeSettings): boolean {
-  if (!settings.hooks?.Stop) return false;
+export function installHook(): Promise<{ alreadyInstalled: boolean }> {
+  return addHook('Stop', HOOK_COMMAND);
+}
+
+/** 입력창 단축어(면도·수염)용 UserPromptSubmit hook. 옵트인. */
+export function installShortcut(): Promise<{ alreadyInstalled: boolean }> {
+  return addHook('UserPromptSubmit', SHORTCUT_COMMAND);
+}
+
+export async function uninstallShortcut(): Promise<{ removed: boolean }> {
+  const settings = await readSettings();
+  if (!stripHook(settings, 'UserPromptSubmit', SHORTCUT_COMMAND)) return { removed: false };
+  await backupSettings();
+  await writeSettings(settings);
+  return { removed: true };
+}
+
+/** settings에서 지정한 우리 hook만 제거(다른 hook 보존). 제거했으면 true. */
+function stripHook(settings: ClaudeSettings, event: string, command: string): boolean {
+  const matchers = settings.hooks?.[event];
+  if (!settings.hooks || !matchers) return false;
 
   let removed = false;
   const filtered: HookMatcher[] = [];
 
-  for (const matcher of settings.hooks.Stop) {
+  for (const matcher of matchers) {
     const remainingHooks = (matcher.hooks ?? []).filter((h) => {
-      if (h.command === HOOK_COMMAND) {
+      if (h.command === command) {
         removed = true;
         return false;
       }
@@ -141,10 +153,11 @@ function stripHook(settings: ClaudeSettings): boolean {
     }
   }
 
+  if (!removed) return false;
   if (filtered.length > 0) {
-    settings.hooks.Stop = filtered;
+    settings.hooks[event] = filtered;
   } else {
-    delete settings.hooks.Stop;
+    delete settings.hooks[event];
     if (Object.keys(settings.hooks).length === 0) {
       delete settings.hooks;
     }
@@ -160,31 +173,37 @@ function stripStatusLine(settings: ClaudeSettings): boolean {
 }
 
 /**
- * PromptFuzz가 추가한 Stop hook과 상태바를 함께 제거한다. 남의 설정은 보존.
+ * PromptFuzz가 추가한 Stop hook, 단축어 hook, 상태바를 함께 제거한다. 남의 설정은 보존.
  * 한 번 읽고 한 번 쓴다 — 따로 지우면 두 번째 백업이 첫 결과로 원본 백업을 덮어씀.
  * 바뀐 게 없으면 백업도 쓰기도 하지 않는다.
  */
-export async function uninstallAll(): Promise<{ hookRemoved: boolean; statusLineRemoved: boolean }> {
-  if (!existsSync(CLAUDE_SETTINGS)) return { hookRemoved: false, statusLineRemoved: false };
+export async function uninstallAll(): Promise<{
+  hookRemoved: boolean;
+  shortcutRemoved: boolean;
+  statusLineRemoved: boolean;
+}> {
+  if (!existsSync(CLAUDE_SETTINGS)) return { hookRemoved: false, shortcutRemoved: false, statusLineRemoved: false };
 
   const settings = await readSettings();
-  const hookRemoved = stripHook(settings);
+  const hookRemoved = stripHook(settings, 'Stop', HOOK_COMMAND);
+  const shortcutRemoved = stripHook(settings, 'UserPromptSubmit', SHORTCUT_COMMAND);
   const statusLineRemoved = stripStatusLine(settings);
 
-  if (hookRemoved || statusLineRemoved) {
+  if (hookRemoved || shortcutRemoved || statusLineRemoved) {
     // 수정 전 백업 (install과 동일 정책 — 남의 설정이므로 안전망).
     await backupSettings();
     await writeSettings(settings);
   }
-  return { hookRemoved, statusLineRemoved };
+  return { hookRemoved, shortcutRemoved, statusLineRemoved };
 }
 
+// 조회 전용 — status·info가 죽지 않게 읽기 실패는 false
 export async function isInstalled(): Promise<boolean> {
-  // 조회 전용 — status·info가 죽지 않게 false
   const settings = await readSettings().catch((): ClaudeSettings => ({}));
-  return Boolean(
-    settings.hooks?.Stop?.some((m) =>
-      m.hooks?.some((h) => h.command === HOOK_COMMAND)
-    )
-  );
+  return hasHook(settings, 'Stop', HOOK_COMMAND);
+}
+
+export async function isShortcutInstalled(): Promise<boolean> {
+  const settings = await readSettings().catch((): ClaudeSettings => ({}));
+  return hasHook(settings, 'UserPromptSubmit', SHORTCUT_COMMAND);
 }

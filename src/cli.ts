@@ -12,6 +12,8 @@ import { resetCommand } from './commands/reset.js';
 import { infoCommand } from './commands/info.js';
 import { statsCommand } from './commands/stats.js';
 import { statuslineInstall, statuslineUninstall, statuslineShow } from './commands/statusLine.js';
+import { promptCommand } from './commands/prompt.js';
+import { shortcutInstall, shortcutUninstall, shortcutShow } from './commands/shortcut.js';
 
 // 인자 없이 'promptfuzz'만 실행된 경우 환영 메시지 후 종료.
 // --help / -h / 서브커맨드는 commander에 그대로 위임.
@@ -54,8 +56,28 @@ program
 
 program
   .command('uninstall')
-  .description('PromptFuzz hook과 상태바를 제거합니다 (~/.promptfuzz/는 유지)')
+  .description('PromptFuzz hook, 단축어, 상태바를 제거합니다 (~/.promptfuzz/는 유지)')
   .action(uninstallCommand);
+
+program
+  .command('prompt')
+  .description('[내부 전용] 입력창 단축어 hook이 호출하는 명령')
+  .action(() => promptCommand());
+
+const shortcut = program
+  .command('shortcut')
+  .description('Claude Code 입력창 단축어(면도, 수염)를 켜거나 끕니다')
+  .action(() => shortcutShow());
+
+shortcut
+  .command('install')
+  .description('입력창에서 "면도", "수염"을 쓸 수 있게 합니다')
+  .action(() => shortcutInstall());
+
+shortcut
+  .command('uninstall')
+  .description('입력창 단축어를 끕니다')
+  .action(() => shortcutUninstall());
 
 program
   .command('status')

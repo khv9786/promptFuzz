@@ -1,0 +1,94 @@
+import chalk from 'chalk';
+import { tick, performShave, recordStretchCard } from '../state/index.js';
+import { getStage, randomMessage } from '../state/stages.js';
+import { randomStretchCard } from '../data/stretches.js';
+import { renderDuo } from '../ui/duo.js';
+import { stageColor, theme } from '../ui/theme.js';
+
+export type Shortcut = 'shave' | 'status';
+
+const SHORTCUTS: Record<string, Shortcut> = {
+  면도: 'shave',
+  수염: 'status',
+};
+
+/** 완전 일치만 인정 — "면도 기능 고쳐줘" 같은 작업 지시를 삼키면 안 됨. */
+export function matchShortcut(text: string): Shortcut | null {
+  const key = text.trim().normalize('NFC');
+  return Object.prototype.hasOwnProperty.call(SHORTCUTS, key) ? SHORTCUTS[key]! : null;
+}
+
+async function readPrompt(input: AsyncIterable<string | Buffer>): Promise<string | null> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of input) chunks.push(Buffer.from(chunk));
+  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
+  if (!parsed || typeof parsed !== 'object') return null;
+  const prompt = (parsed as Record<string, unknown>).prompt;
+  return typeof prompt === 'string' ? prompt : null;
+}
+
+async function shaveReason(): Promise<string> {
+  // 먼저 스캔해야 "이미 매끈한지"와 면도 직전 단계를 정확히 앎
+  const { state, stage } = await tick();
+
+  const lines: string[] = [];
+  if (state.cumulativeTokens === 0) {
+    lines.push(theme.success('✓ 이미 매끈해요. 스트레칭만 한 번 어때요?'));
+  } else {
+    await performShave();
+    const smooth = getStage('smooth');
+    lines.push(
+      theme.success('🪒 매끈해졌어요!') +
+        `  ${stage.devFace} ${stage.beardArt}  →  ${smooth.devFace} ${smooth.beardArt}`,
+    );
+  }
+
+  const card = randomStretchCard(state.stretchCardsShown);
+  lines.push('', theme.bold(`🧘 ${card.title}`));
+  card.steps.forEach((step, i) => lines.push(`  ${i + 1}. ${step}`));
+
+  // 면도는 이미 끝났으므로 카드 기록 실패로 통과시키지 않음
+  await recordStretchCard(card.id).catch(() => {});
+  return lines.join('\n');
+}
+
+async function statusReason(): Promise<string> {
+  const { state, stage } = await tick();
+  const colorFn = stageColor(stage.id);
+  return [
+    ...renderDuo(stage).map((row) => colorFn(row)),
+    '',
+    colorFn(`"${randomMessage(stage)}"`),
+    '',
+    theme.dim('누적 ') + theme.bold(state.cumulativeTokens.toLocaleString()) +
+      theme.dim(' 토큰  ·  ') + colorFn(stage.nameKr),
+  ].join('\n');
+}
+
+export interface PromptCommandOptions {
+  /** 테스트 주입용. 미지정 시 process.stdin. */
+  input?: AsyncIterable<string | Buffer>;
+}
+
+/**
+ * UserPromptSubmit hook이 호출하는 명령.
+ * 단축어와 완전 일치할 때만 입력을 막고 결과를 reason으로 보여준다.
+ * 그 외(불일치·파싱 실패·내부 오류)는 출력 없이 종료해 입력을 그대로 통과시킨다.
+ */
+export async function promptCommand(opts: PromptCommandOptions = {}): Promise<void> {
+  if (!opts.input && process.stdin.isTTY) return;
+
+  try {
+    const prompt = await readPrompt(opts.input ?? process.stdin);
+    const shortcut = prompt === null ? null : matchShortcut(prompt);
+    if (!shortcut) return;
+
+    // hook의 stdout은 파이프라 chalk가 색을 끄지만, Claude Code는 ANSI를 렌더링함
+    if (!process.env.NO_COLOR && chalk.level === 0) chalk.level = 1;
+
+    const reason = shortcut === 'shave' ? await shaveReason() : await statusReason();
+    console.log(JSON.stringify({ decision: 'block', reason }));
+  } catch {
+    // PromptFuzz 문제로 Claude Code 입력이 막히면 안 됨
+  }
+}

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Claude Code 입력창 단축어** (옵트인, `promptfuzz shortcut install`). 입력창에 `면도`를 치면 면도 + 스트레칭 카드, `수염`을 치면 현재 상태가 표시된다. `UserPromptSubmit` hook이 처리하므로 Claude에게 전달되지 않고 토큰을 쓰지 않는다. 완전 일치할 때만 동작하며, 오류 시에는 입력을 그대로 통과시킨다. `uninstall`/`reset`이 함께 제거한다.
+
 ## [0.1.27] - 2026-12-16
 
 ### Fixed

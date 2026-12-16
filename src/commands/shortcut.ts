@@ -1,0 +1,26 @@
+import { installShortcut, uninstallShortcut, isShortcutInstalled } from '../hooks/manager.js';
+import { theme } from '../ui/theme.js';
+
+export async function shortcutInstall(): Promise<void> {
+  const { alreadyInstalled } = await installShortcut();
+  if (alreadyInstalled) {
+    console.log(theme.success('✓ 이미 켜져 있어요.'));
+  } else {
+    console.log(theme.success('✓ 입력창 단축어를 켰어요.'));
+    console.log(theme.dim('  Claude Code를 새로 시작한 뒤 입력창에 쳐 보세요:'));
+  }
+  console.log('    ' + theme.info('면도') + theme.dim('  면도 + 스트레칭 카드'));
+  console.log('    ' + theme.info('수염') + theme.dim('  현재 수염 보기'));
+  console.log(theme.dim('  정확히 이 두 글자일 때만 동작하고, Claude에게는 전달되지 않습니다.'));
+}
+
+export async function shortcutUninstall(): Promise<void> {
+  const { removed } = await uninstallShortcut();
+  console.log(removed ? theme.success('✓ 입력창 단축어를 껐어요.') : theme.warning('켜져 있는 단축어가 없습니다.'));
+}
+
+export async function shortcutShow(): Promise<void> {
+  console.log(`입력창 단축어: ${(await isShortcutInstalled()) ? '켜짐' : '꺼짐'}`);
+  console.log(theme.dim('켜기: ') + theme.info('promptfuzz shortcut install'));
+  console.log(theme.dim('끄기: ') + theme.info('promptfuzz shortcut uninstall'));
+}

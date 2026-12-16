@@ -48,7 +48,7 @@ export async function resetCommand(opts: ResetOptions = {}): Promise<void> {
     output.write('\n');
     output.write(theme.warning('⚠ PromptFuzz의 모든 데이터를 영구히 삭제합니다:') + '\n\n');
     output.write('  • ~/.promptfuzz/ (누적 토큰, 면도 이력, dailyLog, 프로필)\n');
-    output.write('  • Claude Code Stop hook과 상태바(statusLine) 제거 (PromptFuzz 것만, settings.json 백업)\n\n');
+    output.write('  • Claude Code hook, 입력창 단축어, 상태바 제거 (PromptFuzz 것만, settings.json 백업)\n\n');
     output.write(theme.dim('이 작업은 되돌릴 수 없습니다.') + '\n');
 
     const rl = createInterface({ input, output });

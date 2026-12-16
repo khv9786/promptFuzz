@@ -74,12 +74,27 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ## 사용 흐름 — 확인과 면도
 
-PromptFuzz는 두 가지 표면으로 작동합니다:
-
 - **확인 (수동적)**: 상태바에 수염이 항상 표시됩니다. 아무것도 칠 필요 없습니다.
-- **면도 (능동적)**: 텁수룩해지면 별도 터미널에서 `promptfuzz shave`를 실행하세요. 면도 미니게임과 스트레칭 카드가 휴식을 안내합니다.
+- **면도 (능동적)**: 텁수룩해지면 Claude Code 입력창에 `면도`라고 치세요 (아래 단축어를 켠 경우). 미니게임까지 하고 싶다면 별도 터미널에서 `promptfuzz shave`.
 
-> ⚠️ **주의**: Claude Code 세션 *안에서* `promptfuzz` 명령을 직접 입력하지 마세요. Claude가 명령을 실행하면서 토큰을 소모합니다. 확인은 상태바(자동), 면도는 별도 터미널을 사용하세요.
+### 입력창 단축어
+
+Claude Code를 떠나지 않고 면도할 수 있습니다. 한 번만 켜 두면 됩니다.
+
+```bash
+promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
+```
+
+| 입력창에 | 동작 |
+|---|---|
+| `면도` | 수염 리셋 + 스트레칭 카드 1장 |
+| `수염` | 현재 수염 보기 |
+
+- **정확히 그 두 글자일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.
+- hook이 입력을 가로채 결과만 보여주므로 **Claude에게 전달되지 않고, 토큰도 들지 않습니다.**
+- Claude Code가 결과 위아래에 `operation blocked by hook`, `Original prompt:` 문구를 붙입니다. 정상입니다.
+
+> ⚠️ `! promptfuzz status`처럼 세션 안에서 명령을 직접 실행하면 출력이 대화에 들어가 토큰을 씁니다. 세션 안에서는 단축어를 쓰세요.
 
 ### 이 숫자는 무엇인가요?
 
@@ -179,8 +194,9 @@ promptfuzz stats       # 회고용 통계 요약
 promptfuzz config      # 임계치 프로필 보기/변경
 promptfuzz info        # 진단용 환경 정보 (= --info)
 promptfuzz install     # Claude Code에 hook 등록
-promptfuzz uninstall   # hook·상태바 제거 (~/.promptfuzz/는 유지)
+promptfuzz uninstall   # hook·단축어·상태바 제거 (~/.promptfuzz/는 유지)
 promptfuzz statusline  # 상태바에 수염 표시 (install / uninstall)
+promptfuzz shortcut    # 입력창 단축어 "면도"·"수염" (install / uninstall)
 promptfuzz reset       # 모든 데이터 + hook·상태바 완전 초기화 (확인 후)
 promptfuzz --help      # 전체 명령 보기
 ```

@@ -15,7 +15,11 @@ import {
   SettingsReadError,
   readSettings,
   PROMPTFUZZ_STATUSLINE_COMMAND,
+  SHORTCUT_COMMAND,
   installHook,
+  installShortcut,
+  uninstallShortcut,
+  isShortcutInstalled,
   uninstallAll,
   isInstalled,
 } from '../src/hooks/manager.js';
@@ -85,7 +89,7 @@ describe('uninstallAll (hook + 상태바)', () => {
     const result = await uninstallAll();
     const after = await readSettings();
 
-    expect(result).toEqual({ hookRemoved: true, statusLineRemoved: true });
+    expect(result).toEqual({ hookRemoved: true, shortcutRemoved: false, statusLineRemoved: true });
     expect(after.model).toBe('opus');
     expect(after.hooks?.Stop).toEqual([otherHook]);
     expect(after.statusLine).toBeUndefined();
@@ -97,7 +101,7 @@ describe('uninstallAll (hook + 상태바)', () => {
 
     const result = await uninstallAll();
 
-    expect(result).toEqual({ hookRemoved: false, statusLineRemoved: false });
+    expect(result).toEqual({ hookRemoved: false, shortcutRemoved: false, statusLineRemoved: false });
     expect((await readSettings()).statusLine).toEqual(other);
     expect(await exists(BACKUP)).toBe(false); // 바뀐 게 없으면 백업도 쓰기도 없음
   });
@@ -115,13 +119,59 @@ describe('uninstallAll (hook + 상태바)', () => {
   });
 
   it('settings.json이 없으면 아무것도 하지 않는다', async () => {
-    expect(await uninstallAll()).toEqual({ hookRemoved: false, statusLineRemoved: false });
+    expect(await uninstallAll()).toEqual({ hookRemoved: false, shortcutRemoved: false, statusLineRemoved: false });
     expect(await exists(CLAUDE_SETTINGS)).toBe(false);
   });
 
   it('상태바만 설치돼 있어도 제거한다', async () => {
     await writeFile(CLAUDE_SETTINGS, JSON.stringify({ statusLine: ourStatusLine }));
-    expect(await uninstallAll()).toEqual({ hookRemoved: false, statusLineRemoved: true });
+    expect(await uninstallAll()).toEqual({ hookRemoved: false, shortcutRemoved: false, statusLineRemoved: true });
     expect((await readSettings()).statusLine).toBeUndefined();
+  });
+
+  it('단축어 hook도 함께 제거한다', async () => {
+    await installHook();
+    await installShortcut();
+    expect(await uninstallAll()).toEqual({ hookRemoved: true, shortcutRemoved: true, statusLineRemoved: false });
+    expect((await readSettings()).hooks).toBeUndefined();
+  });
+});
+
+describe('입력창 단축어 hook', () => {
+  const otherPromptHook = { hooks: [{ type: 'command', command: 'other-prompt-tool' }] };
+
+  it('UserPromptSubmit에 추가하고 기존 hook은 보존한다', async () => {
+    await writeFile(CLAUDE_SETTINGS, JSON.stringify({ hooks: { UserPromptSubmit: [otherPromptHook] } }));
+
+    expect(await installShortcut()).toEqual({ alreadyInstalled: false });
+
+    expect((await readSettings()).hooks?.UserPromptSubmit).toEqual([
+      otherPromptHook,
+      { hooks: [{ type: 'command', command: SHORTCUT_COMMAND }] },
+    ]);
+    expect(await isShortcutInstalled()).toBe(true);
+    expect(await isInstalled()).toBe(false); // Stop hook과 별개 (옵트인)
+  });
+
+  it('재설치는 중복 추가하지 않는다', async () => {
+    await installShortcut();
+    expect(await installShortcut()).toEqual({ alreadyInstalled: true });
+    expect((await readSettings()).hooks?.UserPromptSubmit).toHaveLength(1);
+  });
+
+  it('제거는 우리 것만 지운다', async () => {
+    await writeFile(CLAUDE_SETTINGS, JSON.stringify({ hooks: { UserPromptSubmit: [otherPromptHook] } }));
+    await installShortcut();
+
+    expect(await uninstallShortcut()).toEqual({ removed: true });
+    expect((await readSettings()).hooks?.UserPromptSubmit).toEqual([otherPromptHook]);
+    expect(await uninstallShortcut()).toEqual({ removed: false });
+  });
+
+  it('깨진 settings.json에는 쓰지 않는다', async () => {
+    await writeFile(CLAUDE_SETTINGS, BROKEN);
+    await expect(installShortcut()).rejects.toThrow(SettingsReadError);
+    await expect(uninstallShortcut()).rejects.toThrow(SettingsReadError);
+    expect(await readFile(CLAUDE_SETTINGS, 'utf-8')).toBe(BROKEN);
   });
 });
