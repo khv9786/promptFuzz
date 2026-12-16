@@ -68,7 +68,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ## 핵심 컨셉
 
-- **수염** — Claude Code 토큰 누적량 (`~/.claude/projects/**/*.jsonl`의 `usage` 필드만 합산. 본문은 메모리에 안 올립니다.)
+- **수염** — Claude Code 토큰 누적량 (`~/.claude/projects/**/*.jsonl`의 `usage` 필드만 합산. 대화 본문은 사용하지도 저장하지도 않습니다.)
 - **면도** — `promptfuzz shave` 명령으로 누적을 0으로 리셋 + 스트레칭 카드 1장.
 - **캐릭터** — 개발자(아빠)와 Claude Buddy(아이). 수염이 길어질수록 Buddy가 따가워합니다.
 

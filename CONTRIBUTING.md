@@ -19,7 +19,7 @@
 이 세 가지는 *타협하지 않습니다*:
 
 1. **로컬 우선 (Local-first)** — 네트워크 호출·텔레메트리 0. `fetch`/`http`/`axios` 등 import 금지.
-2. **본문 무시 (Content-blind)** — JSONL의 user/assistant 메시지 본문은 읽지 않습니다. `usage` 필드만 추출.
+2. **본문 무시 (Content-blind)** — JSONL의 user/assistant 메시지 본문을 사용·저장·출력하지 않습니다. 줄을 JSON 파싱하는 동안 본문이 잠깐 메모리를 거치지만, `usage`와 집계용 메타데이터(`message.id`, `timestamp`)만 꺼내고 나머지는 즉시 버립니다.
 3. **비파괴 (Non-destructive)** — `~/.claude/settings.json` 편집 시 기존 hook 보존 + 백업. `uninstall`로 완전 복구.
 
 자세한 배경은 [`CLAUDE.md`](CLAUDE.md), 코드 구조와 "새 기능 어디 넣지?"는 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)를 보세요.

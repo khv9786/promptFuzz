@@ -8,7 +8,7 @@
 |---|---|---|
 | `src/types/` | 모든 타입 정의 (`BeardStage`, `PromptFuzzState`, `UsageDelta`, `StageInfo`, ...) | 없음 |
 | `src/data/` | 정적 컨텐츠 (스트레칭 카드 5장). 런타임 불변. | `types/` |
-| `src/parser/` | JSONL 스트리밍 파싱. **`usage` 필드만 읽고 본문은 폐기.** | `types/`, node fs/readline |
+| `src/parser/` | JSONL 스트리밍 파싱. **`usage`·`message.id`·`timestamp`만 추출, 본문은 파싱 직후 폐기.** | `types/`, node fs/readline |
 | `src/state/` | 비즈니스 로직 — 토큰→단계 계산, 면도, persistence, 마이그레이션. | `types/`, `parser/`, node fs |
 | `src/hooks/` | `~/.claude/settings.json` 비파괴 편집 (백업, 추가, 제거). | `types/`, node fs |
 | `src/commands/` | CLI 명령 진입점 (install / uninstall / status / shave / tick). | `state/`, `hooks/`, `ui/`, chalk |

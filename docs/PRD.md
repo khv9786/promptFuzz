@@ -242,7 +242,7 @@ Claude Code 세션
 ### 10.3 설계 원칙
 
 - **로컬 우선 (Local-first)**: 외부 네트워크 호출 0, 텔레메트리 0.
-- **본문 무시 (Content-blind)**: JSONL의 프롬프트/응답 본문은 메모리에 올리지 않음.
+- **본문 무시 (Content-blind)**: JSONL의 프롬프트/응답 본문을 사용·저장·누적하지 않음. 줄 단위 JSON 파싱 중에만 잠깐 메모리를 거치고 즉시 폐기.
 - **비파괴 (Non-destructive)**: Hook 등록 시 기존 설정 보존, uninstall로 완전 복구 가능.
 - **단일 책임 (SRP)**: Parser는 토큰만, State는 단계만, Renderer는 출력만.
 
@@ -423,7 +423,7 @@ Hook이 *추적*이라면, statusLine은 *상시 표시*다. Claude Code 하단 
 ### 15.1 원칙
 
 - **외부 통신 0**: 네트워크 호출, 텔레메트리, 분석 도구 일체 없음
-- **본문 격리**: JSONL의 user/assistant message 본문은 절대 읽지 않음 (`usage` 필드만 추출)
+- **본문 격리**: JSONL의 user/assistant message 본문을 사용·저장·출력하지 않음. 줄을 `JSON.parse`하는 동안만 메모리를 거치며, `usage`와 집계용 메타데이터(`message.id`, `timestamp`)만 추출
 - **최소 권한**: `~/.promptfuzz/` → 0700, `state.json` → 0600
 
 ### 15.2 보안 체크리스트

@@ -1,75 +1,63 @@
-# PromptFuzz v0.1.0 Release Checklist
+# PromptFuzz Release Checklist
 
-> publish 직전 한 번 훑는 점검표. 자동/수동 분리.
+> publish 직전 한 번 훑는 점검표. 아래 `X.Y.Z`는 이번에 낼 버전.
+> Windows PowerShell에서 실행 정책에 막히면 `npm` 대신 `npm.cmd`, `promptfuzz` 대신 `promptfuzz.cmd`.
 
-## 자동 검증
+## 0. 시작 전
 
-```powershell
-npm run typecheck && npm run build && npm test
-```
+- [ ] 전역 `promptfuzz`가 링크돼 있는지 확인: `npm ls -g --depth=0` (`->`가 있으면 링크)
+  - 링크 상태에서 `npm run build`를 하면 **그 빌드가 바로 실제 hook·상태바에서 실행됨**
+  - 빌드만 확인하려면 `npx tsup --out-dir <임시 폴더>`
+- [ ] working tree 깨끗함
 
-- [ ] typecheck 통과
-- [ ] build 통과 (dist/cli.js + 3 chunks)
-- [ ] test 전부 통과 (현재 155개)
-- [ ] `npm run perf` 통과 (부팅 median ≤ 100ms)
-- [ ] `node dist/cli.js --version` → `0.1.0`
-- [ ] `node dist/cli.js` → 환영 메시지 정상
-- [ ] `node dist/cli.js status` → 출력 정상
+## 1. 버전과 문서
 
-## 메타데이터
+- [ ] `npm version X.Y.Z --no-git-tag-version` (`package.json`, `package-lock.json`)
+- [ ] CHANGELOG.md `[Unreleased]` 내용을 `[X.Y.Z] - YYYY-MM-DD`로 이동
+- [ ] 사용자에게 보이는 동작이 바뀌었으면 README 갱신 (npm 페이지 README는 publish 때만 바뀜)
+- [ ] 구조·데이터 흐름이 바뀌었으면 `docs/ARCHITECTURE.md`, `docs/PRD.md` 갱신
 
-- [ ] `package.json` author: `khv9786 <hyunvin02@gmail.com>`
-- [ ] `LICENSE` 존재 + `Copyright (c) 2026 khv9786`
-- [ ] `repository` / `homepage` / `bugs` 필드 채워짐
-- [ ] `files` 필드에 `dist`, `README.md`, `CHANGELOG.md`, `LICENSE` 포함
-- [ ] `keywords` 5~10개
+## 2. 자동 검증
 
-## 문서
+- [ ] `npm run typecheck`
+- [ ] `npm test`
+- [ ] `npm run build` + `node dist/cli.js --version` → `X.Y.Z`
+- [ ] `npm run perf` — 임계 100ms. 초과하면 `node -e ""` 시간과 직전 릴리스 빌드를 같은 PC에서 비교해 회귀 여부 판단
+- [ ] `npm pack --dry-run` — `dist/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `package.json`만 포함
 
-- [ ] README.md 한 번 읽기 (오타, 일관성, ASCII 깨짐 여부)
-- [ ] CHANGELOG.md `[Unreleased]` → `[0.1.0] - YYYY-MM-DD` 이동 (publish 직전)
-- [ ] CLAUDE.md / docs/ARCHITECTURE.md / docs/PRD.md 변경 의도 없는지
+## 3. 실환경 검증
 
-## 실환경 검증 (핫픽스 후 추가)
+가능하면 임시 홈 폴더(`USERPROFILE`/`HOME` 변경)에서. 변경 범위에 해당하는 항목만.
 
-- [ ] `promptfuzz shave` 실행 → 미니게임 통과
-- [ ] 스트레칭 카드에서 `[s]` 키 5~10회 연타 → 크래시 X
-- [ ] 카운트다운 만료(0초 도달) 후 `[s]` → 크래시 X
-- [ ] 키 입력 echo 차단 (`q` 누를 때 q가 화면에 안 보임)
+- [ ] 이전 버전의 `state.json`으로 시작해도 `status`가 정상
+- [ ] `install` → `uninstall` 후 다른 hook·statusLine·설정이 그대로
+- [ ] 깨진 `settings.json`, 깨진 `state.json`을 덮어쓰지 않음
+- [ ] 단계 상승 시 `tick`이 `{"systemMessage": ...}` 한 줄을 출력
+- [ ] `promptfuzz shave` → 미니게임 통과, 스트레칭 카드 `[s]` 연타와 `[q]` 정상
+- [ ] UI·정렬을 바꿨으면 PowerShell과 cmd 둘 다 눈으로 확인
 
-## npm publish 사전
+## 4. 배포
 
-- [ ] `npm whoami` → 로그인된 계정 확인
-- [ ] 2FA 활성화 확인
-- [ ] `npm publish --dry-run` → 의도된 파일만 포함 (src/, tests/, docs/, .claude/ 모두 제외 확인)
-- [ ] `npm view promptfuzz` → 404 (이름 사용 가능)
-- [ ] tarball 사이즈 합리적 (~14 kB / unpacked ~44 kB 근처)
-
-## publish 실행
+순서대로. **registry에서 확인되기 전에는 태그를 push하지 않음.**
 
 ```powershell
+npm whoami
 npm publish
-git tag v0.1.0
-git push origin v0.1.0
+npm view promptfuzz version    # X.Y.Z가 보일 때까지 (반영에 1~2분 걸릴 수 있음)
+git tag vX.Y.Z
+git push origin main vX.Y.Z
 ```
 
-- [ ] `npm publish` 성공
-- [ ] npm 페이지 확인 (https://npmjs.com/package/promptfuzz)
-- [ ] `git tag v0.1.0` 생성 + 푸시
-- [ ] GitHub Release 작성 (CHANGELOG의 [0.1.0] 본문 사용)
+- [ ] GitHub Release 작성 (CHANGELOG의 `[X.Y.Z]` 내용)
 
-## publish 후 검증
+## 5. 배포 후
 
-- [ ] 다른 환경(또는 임시 폴더)에서 `npm install -g promptfuzz`
-- [ ] `promptfuzz --version` → `0.1.0`
-- [ ] `promptfuzz install` → hook 등록 성공 + 백업 파일 생성 확인
-- [ ] `promptfuzz status` → 정상 동작
-- [ ] `promptfuzz uninstall` → hook 제거 + 백업 복구 확인
+- [ ] 링크돼 있었다면 `npm unlink -g promptfuzz`
+- [ ] `npm install -g promptfuzz@X.Y.Z` → `promptfuzz --version`
 
-## 사후 holding
+## 문제가 생기면
 
-publish는 *돌이키기 어렵다*. 이상 발견 시:
+publish한 버전은 덮어쓸 수 없음.
 
-- 72시간 내: `npm unpublish promptfuzz@0.1.0` 가능
-- 그 이후: `npm deprecate promptfuzz@0.1.0 "이유"` 로 deprecate
-- 핫픽스: 다음 패치 버전(예: `0.1.x`)으로 새로 publish 권장
+- 핫픽스: 다음 patch 버전으로 다시 publish (기본)
+- 쓰면 안 되는 버전: `npm deprecate promptfuzz@X.Y.Z "이유"`

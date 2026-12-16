@@ -27,7 +27,7 @@ Claude Code 토큰 사용량을 *가상 수염*으로 시각화하고, 면도(�
 ## 4대 설계 원칙
 
 1. **로컬 우선** — 외부 네트워크 호출 0, 텔레메트리 0. 로컬 저장 0600, dailyLog는 토큰·단계만 90일 (상세 → PRD §15).
-2. **본문 무시** — JSONL의 user/assistant 메시지 *본문*은 메모리에 올리지 않는다. `usage` 필드만 추출.
+2. **본문 무시** — JSONL의 user/assistant 메시지 *본문*은 사용·저장·누적하지 않는다. 줄 파싱 중에만 거치고 `usage`와 집계용 메타데이터만 추출.
 3. **비파괴** — Hook 등록 시 `~/.claude/settings.json` 기존 내용 보존, 백업 생성, 원자적 쓰기(temp→rename), uninstall로 완전 복구.
 4. **단일 책임** — Parser는 토큰만, State는 단계 계산만, Renderer는 출력만.
 
