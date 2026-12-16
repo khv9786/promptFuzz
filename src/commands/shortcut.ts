@@ -9,9 +9,10 @@ export async function shortcutInstall(): Promise<void> {
     console.log(theme.success('✓ 입력창 단축어를 켰어요.'));
     console.log(theme.dim('  Claude Code를 새로 시작한 뒤 입력창에 쳐 보세요:'));
   }
-  console.log('    ' + theme.info('면도') + theme.dim('  면도 + 스트레칭 카드'));
-  console.log('    ' + theme.info('수염') + theme.dim('  현재 수염 보기'));
-  console.log(theme.dim('  정확히 이 두 글자일 때만 동작하고, Claude에게는 전달되지 않습니다.'));
+  console.log('    ' + theme.info('면도') + theme.dim('      면도 + 스트레칭 카드'));
+  console.log('    ' + theme.info('수염') + theme.dim('      현재 수염 보기'));
+  console.log('    ' + theme.info('면도게임') + theme.dim('  미니게임을 새 창에서 (Windows)'));
+  console.log(theme.dim('  정확히 이 말일 때만 동작하고, Claude에게는 전달되지 않습니다.'));
 }
 
 export async function shortcutUninstall(): Promise<void> {

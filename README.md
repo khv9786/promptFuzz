@@ -89,8 +89,9 @@ promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
 |---|---|
 | `면도` | 수염 리셋 + 스트레칭 카드 1장 |
 | `수염` | 현재 수염 보기 |
+| `면도게임` | 면도 미니게임을 새 터미널 창에서 열기 (Windows. 다른 OS는 `promptfuzz shave` 안내) |
 
-- **정확히 그 두 글자일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.
+- **정확히 그 말일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.
 - hook이 입력을 가로채 결과만 보여주므로 **Claude에게 전달되지 않고, 토큰도 들지 않습니다.**
 - Claude Code가 결과 위아래에 `operation blocked by hook`, `Original prompt:` 문구를 붙입니다. 정상입니다.
 

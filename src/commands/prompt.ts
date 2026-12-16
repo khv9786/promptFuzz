@@ -4,12 +4,15 @@ import { getStage, randomMessage } from '../state/stages.js';
 import { randomStretchCard } from '../data/stretches.js';
 import { renderDuo } from '../ui/duo.js';
 import { stageColor, theme } from '../ui/theme.js';
+import { gameLaunchSpec, openWindow, type LaunchSpec } from './gameWindow.js';
 
-export type Shortcut = 'shave' | 'status';
+export type Shortcut = 'shave' | 'status' | 'game';
 
 const SHORTCUTS: Record<string, Shortcut> = {
   면도: 'shave',
   수염: 'status',
+  면도게임: 'game',
+  '면도 게임': 'game',
 };
 
 /** 완전 일치만 인정 — "면도 기능 고쳐줘" 같은 작업 지시를 삼키면 안 됨. */
@@ -65,9 +68,23 @@ async function statusReason(): Promise<string> {
   ].join('\n');
 }
 
+async function gameReason(opts: PromptCommandOptions): Promise<string> {
+  const spec = gameLaunchSpec(opts.platform ?? process.platform, process.argv[1]);
+  if (!spec) {
+    return '🪒 미니게임 창 열기는 아직 Windows에서만 돼요.\n' +
+      `  터미널에서 ${theme.info('promptfuzz shave')} 를 실행하거나, 여기서 ${theme.info('면도')} 라고 쳐 주세요.`;
+  }
+  await (opts.open ?? openWindow)(spec);
+  return theme.success('🎮 면도 게임 창을 열었어요.') + '\n' + theme.dim('  다녀오세요. 여기는 그대로 둘게요.');
+}
+
 export interface PromptCommandOptions {
   /** 테스트 주입용. 미지정 시 process.stdin. */
   input?: AsyncIterable<string | Buffer>;
+  /** 테스트 주입용. 미지정 시 process.platform. */
+  platform?: NodeJS.Platform;
+  /** 테스트 주입용. 미지정 시 실제 창을 연다. */
+  open?: (spec: LaunchSpec) => Promise<void>;
 }
 
 /**
@@ -86,7 +103,10 @@ export async function promptCommand(opts: PromptCommandOptions = {}): Promise<vo
     // hook의 stdout은 파이프라 chalk가 색을 끄지만, Claude Code는 ANSI를 렌더링함
     if (!process.env.NO_COLOR && chalk.level === 0) chalk.level = 1;
 
-    const reason = shortcut === 'shave' ? await shaveReason() : await statusReason();
+    const reason =
+      shortcut === 'shave' ? await shaveReason()
+      : shortcut === 'game' ? await gameReason(opts)
+      : await statusReason();
     console.log(JSON.stringify({ decision: 'block', reason }));
   } catch {
     // PromptFuzz 문제로 Claude Code 입력이 막히면 안 됨

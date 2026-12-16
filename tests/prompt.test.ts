@@ -12,6 +12,8 @@ import { homedir } from 'node:os';
 import { PROMPTFUZZ_DIR, STATE_FILE, loadState } from '../src/state/storage.js';
 import { CLAUDE_PROJECTS_DIR } from '../src/parser/index.js';
 import { matchShortcut, promptCommand } from '../src/commands/prompt.js';
+import { gameLaunchSpec } from '../src/commands/gameWindow.js';
+import { dirname, join } from 'node:path';
 
 const PROJECT = `${CLAUDE_PROJECTS_DIR}/p1`;
 
@@ -64,11 +66,13 @@ describe('matchShortcut', () => {
     ['  면도\n', 'shave'],
     ['면도'.normalize('NFD'), 'shave'], // macOS 조합형 한글
     ['수염', 'status'],
+    ['면도게임', 'game'],
+    ['면도 게임', 'game'],
   ])('%j → %s', (input, expected) => {
     expect(matchShortcut(input)).toBe(expected);
   });
 
-  it.each(['', '면도 기능 고쳐줘', '면도해줘', '수염이 안 자라', '면도\n그리고 테스트 돌려', 'shave', 'toString', 'constructor'])(
+  it.each(['', '면도 기능 고쳐줘', '면도게임 만들어줘', '면도해줘', '수염이 안 자라', '면도\n그리고 테스트 돌려', 'shave', 'toString', 'constructor'])(
     '%j → 통과',
     (input) => {
       expect(matchShortcut(input)).toBeNull();
@@ -126,5 +130,54 @@ describe('promptCommand', () => {
     await writeFile(STATE_FILE, '{broken');
     await send('면도');
     expect(logs).toEqual([]);
+  });
+
+  const sendGame = (platform: NodeJS.Platform, open: () => Promise<void>) =>
+    promptCommand({ input: stdin(JSON.stringify({ prompt: '면도게임' })), platform, open });
+
+  it('"면도게임"은 창을 열고 안내만 한다 (면도는 게임이 한다)', async () => {
+    await grow(400_000);
+    const open = vi.fn(async () => {});
+
+    await sendGame('win32', open);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(blockedReason()).toContain('게임 창을 열었어요');
+    expect((await loadState()).shaveHistory).toHaveLength(0);
+  });
+
+  it('Windows가 아니면 창을 열지 않고 대안을 안내한다', async () => {
+    const open = vi.fn(async () => {});
+
+    await sendGame('darwin', open);
+
+    expect(open).not.toHaveBeenCalled();
+    expect(blockedReason()).toContain('promptfuzz shave');
+  });
+
+  it('창 열기에 실패하면 열었다고 말하지 않고 통과시킨다', async () => {
+    await sendGame('win32', async () => {
+      throw new Error('spawn 실패');
+    });
+    expect(logs).toEqual([]);
+  });
+});
+
+describe('gameLaunchSpec', () => {
+  const cli = join('/opt', 'node_modules', 'promptfuzz', 'dist', 'cli.js');
+
+  it('CLI가 설치된 폴더에서 연다 (프로젝트 폴더의 node.bat 등 실행 방지)', () => {
+    const spec = gameLaunchSpec('win32', cli);
+    expect(spec?.cwd).toBe(dirname(cli));
+    expect(spec?.args.join(' ')).toContain('node cli.js shave');
+  });
+
+  it.each(['darwin', 'linux'] as const)('%s → null', (platform) => {
+    expect(gameLaunchSpec(platform, cli)).toBeNull();
+  });
+
+  it('경로를 모르거나 파일명에 셸 특수문자가 있으면 null', () => {
+    expect(gameLaunchSpec('win32', undefined)).toBeNull();
+    expect(gameLaunchSpec('win32', join('/opt', 'a & calc.js'))).toBeNull();
   });
 });

@@ -57,6 +57,7 @@ commands/tick.ts  →  state/index.ts::tick()      (withStateLock 안에서 실�
 "promptfuzz shave"         →  state/index.ts::performShave() (선스캔 후 리셋) → 스트레칭 카드 1장
 "promptfuzz prompt"        →  UserPromptSubmit hook. 단축어 완전 일치 시 {"decision":"block","reason":...},
                               그 외·오류는 출력 없이 종료 (입력 통과)
+                              "면도게임"은 commands/gameWindow.ts로 새 창에서 shave 실행 (Windows)
 "promptfuzz install" →  hooks/manager.ts::installHook() → state/onboarding.ts::runOnboardingShave()
 ```
 
