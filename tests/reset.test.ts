@@ -7,6 +7,7 @@ const hoisted = vi.hoisted(() => ({
   rmCalls: [] as string[],
   uninstallCalled: { value: false },
   dirExists: { value: true },
+  uninstallError: { value: null as Error | null },
 }));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -28,9 +29,10 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 
 vi.mock('../src/hooks/manager.js', () => ({
-  uninstallHook: vi.fn(async () => {
+  uninstallAll: vi.fn(async () => {
     hoisted.uninstallCalled.value = true;
-    return { removed: true };
+    if (hoisted.uninstallError.value) throw hoisted.uninstallError.value;
+    return { hookRemoved: true, statusLineRemoved: true };
   }),
 }));
 
@@ -50,6 +52,7 @@ describe('resetCommand', () => {
     hoisted.rmCalls = [];
     hoisted.uninstallCalled.value = false;
     hoisted.dirExists.value = true;
+    hoisted.uninstallError.value = null;
     process.exitCode = 0;
   });
 
@@ -97,6 +100,27 @@ describe('resetCommand', () => {
     await resetCommand({ isTTY: false, yes: true, output });
     expect(hoisted.uninstallCalled.value).toBe(true);
     expect(hoisted.rmCalls[0]).toBe(PROMPTFUZZ_DIR);
+  });
+
+  it('settings.json을 못 읽어도 경고 후 데이터 삭제는 진행한다 (손상 복구용 reset)', async () => {
+    hoisted.uninstallError.value = Object.assign(new Error('설정 읽기 실패'), { name: 'SettingsReadError' });
+    const { output, getOut } = makeIO();
+    await resetCommand({ isTTY: false, yes: true, output });
+
+    expect(hoisted.rmCalls[0]).toBe(PROMPTFUZZ_DIR);
+    expect(getOut()).toContain('설정 읽기 실패');
+    expect(getOut()).toContain('초기화 완료');
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('settings 외의 오류로 hook 제거가 실패하면 데이터를 지우지 않는다', async () => {
+    hoisted.uninstallError.value = new Error('디스크 오류');
+    const { output, getOut } = makeIO();
+    await resetCommand({ isTTY: false, yes: true, output });
+
+    expect(hoisted.rmCalls).toHaveLength(0);
+    expect(process.exitCode).toBe(1);
+    expect(getOut()).toContain('초기화 실패');
   });
 
   it('~/.promptfuzz 없을 때도 에러 없이 동작 (hook만 제거)', async () => {

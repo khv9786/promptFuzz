@@ -7,9 +7,13 @@ import {
   readSettings,
   writeSettings,
   backupSettings,
+  PROMPTFUZZ_STATUSLINE_COMMAND,
   type ClaudeSettings,
   type StatusLineConfig,
 } from '../hooks/manager.js';
+
+// 정의는 hooks/manager(reset·uninstall도 사용). 기존 import 경로 호환용 재노출.
+export { PROMPTFUZZ_STATUSLINE_COMMAND };
 
 /**
  * 누적 토큰을 상태바용으로 압축한다.
@@ -97,9 +101,6 @@ export function formatStatusLine(
 }
 
 // ── statusline install/uninstall 명령 ──────────────────────────────────
-
-/** 우리가 설치하는 statusLine 명령 문자열 (식별 기준). */
-export const PROMPTFUZZ_STATUSLINE_COMMAND = 'promptfuzz status --line';
 
 // refreshInterval: statusLine은 리사이즈 이벤트로는 재호출되지 않는다(메시지/모드 변경만).
 // 2초마다 재실행해 터미널 폭 변화 후 COLUMNS가 갱신되도록 한다 (반응형 줄바꿈의 전제).

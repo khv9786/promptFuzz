@@ -54,7 +54,7 @@ program
 
 program
   .command('uninstall')
-  .description('PromptFuzz hook을 제거합니다 (~/.promptfuzz/는 유지)')
+  .description('PromptFuzz hook과 상태바를 제거합니다 (~/.promptfuzz/는 유지)')
   .action(uninstallCommand);
 
 program

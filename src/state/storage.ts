@@ -144,7 +144,9 @@ export async function withStateLock<T>(
       await handle.close();
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      // Windows는 상대가 lock을 막 지우는 중이면 EEXIST 대신 EPERM/EACCES/EBUSY — 마찬가지로 "바쁨"
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'EEXIST' && !(code && TRANSIENT_FS_CODES.has(code))) throw err;
       const age = await stat(lockFile).then((s) => Date.now() - s.mtimeMs, () => 0);
       if (age > LOCK_STALE_MS) {
         await unlink(lockFile).catch(() => {});
@@ -158,7 +160,8 @@ export async function withStateLock<T>(
   try {
     return await fn();
   } finally {
-    await unlink(lockFile).catch(() => {});
+    // 해제 실패로 lock이 남으면 30초간 모두 대기하므로 일시 오류는 재시도
+    await retryTransient(() => unlink(lockFile)).catch(() => {});
   }
 }
 

@@ -47,10 +47,10 @@ vi.mock('../src/hooks/manager.js', () => ({
     hoisted.hookInstalled.value = true;
     return { alreadyInstalled: false };
   }),
-  uninstallHook: vi.fn(async () => {
+  uninstallAll: vi.fn(async () => {
     const was = hoisted.hookInstalled.value;
     hoisted.hookInstalled.value = false;
-    return { removed: was };
+    return { hookRemoved: was, statusLineRemoved: false };
   }),
   isInstalled: vi.fn(async () => hoisted.hookInstalled.value),
   CLAUDE_SETTINGS: '/fake/.claude/settings.json',
@@ -117,8 +117,8 @@ describe('E2E: 전체 사용자 흐름', () => {
     expect(stats.heaviestShave?.tokensAtShave).toBe(350_000);
 
     // 6. reset 시뮬레이션 (uninstall + state 초기화)
-    const { uninstallHook } = await import('../src/hooks/manager.js');
-    await uninstallHook();
+    const { uninstallAll } = await import('../src/hooks/manager.js');
+    await uninstallAll();
     hoisted.state.current = freshState();
     expect(hoisted.hookInstalled.value).toBe(false);
     expect(hoisted.state.current.cumulativeTokens).toBe(0);

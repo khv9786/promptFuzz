@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve, join, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { uninstallHook } from '../hooks/manager.js';
+import { uninstallAll } from '../hooks/manager.js';
 import { PROMPTFUZZ_DIR } from '../state/storage.js';
 import { theme } from '../ui/theme.js';
 
@@ -48,7 +48,7 @@ export async function resetCommand(opts: ResetOptions = {}): Promise<void> {
     output.write('\n');
     output.write(theme.warning('⚠ PromptFuzz의 모든 데이터를 영구히 삭제합니다:') + '\n\n');
     output.write('  • ~/.promptfuzz/ (누적 토큰, 면도 이력, dailyLog, 프로필)\n');
-    output.write('  • Claude Code Stop hook 제거 (settings.json 복원)\n\n');
+    output.write('  • Claude Code Stop hook과 상태바(statusLine) 제거 (PromptFuzz 것만, settings.json 백업)\n\n');
     output.write(theme.dim('이 작업은 되돌릴 수 없습니다.') + '\n');
 
     const rl = createInterface({ input, output });
@@ -65,8 +65,15 @@ export async function resetCommand(opts: ResetOptions = {}): Promise<void> {
   }
 
   try {
-    // 1. hook 제거 (settings.json 복원은 uninstallHook이 안전 처리).
-    await uninstallHook();
+    // 1. hook·상태바 제거. 상태바를 남기면 삭제한 ~/.promptfuzz를 2초마다 다시 만든다.
+    //    settings.json을 못 읽으면 건드리지 않고 데이터 삭제만 진행 — 손상 복구용 reset을 막지 않기 위함.
+    try {
+      await uninstallAll();
+    } catch (err) {
+      if ((err as Error).name !== 'SettingsReadError') throw err;
+      output.write(theme.warning('⚠ ' + (err as Error).message) + '\n');
+      output.write(theme.dim('  Claude Code 연결(hook·상태바)은 그대로예요. settings.json을 고친 뒤 promptfuzz uninstall을 실행하세요.') + '\n');
+    }
 
     // 2. ~/.promptfuzz/ 통째 삭제 — 경로 가드 통과 시에만.
     if (isSafePromptfuzzDir(PROMPTFUZZ_DIR)) {

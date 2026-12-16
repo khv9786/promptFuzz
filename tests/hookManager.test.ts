@@ -14,8 +14,9 @@ import {
   HOOK_COMMAND,
   SettingsReadError,
   readSettings,
+  PROMPTFUZZ_STATUSLINE_COMMAND,
   installHook,
-  uninstallHook,
+  uninstallAll,
   isInstalled,
 } from '../src/hooks/manager.js';
 
@@ -48,7 +49,7 @@ describe('settings.json 보호', () => {
   it.each([BROKEN, '[]', 'null'])('읽을 수 없으면(%s) throw하고 원본을 보존한다', async (raw) => {
     await writeFile(CLAUDE_SETTINGS, raw);
     await expect(installHook()).rejects.toThrow(SettingsReadError);
-    await expect(uninstallHook()).rejects.toThrow(SettingsReadError);
+    await expect(uninstallAll()).rejects.toThrow(SettingsReadError);
     expect(await readFile(CLAUDE_SETTINGS, 'utf-8')).toBe(raw);
     expect(await exists(BACKUP)).toBe(false);
   });
@@ -67,5 +68,60 @@ describe('settings.json 보호', () => {
     expect(second.alreadyInstalled).toBe(true);
     expect(await readFile(BACKUP, 'utf-8')).toBe(original);
     expect((await readSettings()).hooks?.Stop?.[0]?.hooks?.[0]?.command).toBe(HOOK_COMMAND);
+  });
+});
+
+describe('uninstallAll (hook + 상태바)', () => {
+  const ourStatusLine = { type: 'command', command: PROMPTFUZZ_STATUSLINE_COMMAND, padding: 0, refreshInterval: 2 };
+  const otherHook = { matcher: '', hooks: [{ type: 'command', command: 'other-tool' }] };
+
+  it('우리 hook과 상태바를 함께 제거하고 남의 설정은 보존한다', async () => {
+    await writeFile(CLAUDE_SETTINGS, JSON.stringify({
+      model: 'opus',
+      hooks: { Stop: [otherHook, { hooks: [{ type: 'command', command: HOOK_COMMAND }] }] },
+      statusLine: ourStatusLine,
+    }));
+
+    const result = await uninstallAll();
+    const after = await readSettings();
+
+    expect(result).toEqual({ hookRemoved: true, statusLineRemoved: true });
+    expect(after.model).toBe('opus');
+    expect(after.hooks?.Stop).toEqual([otherHook]);
+    expect(after.statusLine).toBeUndefined();
+  });
+
+  it('남의 statusLine은 건드리지 않는다', async () => {
+    const other = { type: 'command', command: 'starship init' };
+    await writeFile(CLAUDE_SETTINGS, JSON.stringify({ statusLine: other }));
+
+    const result = await uninstallAll();
+
+    expect(result).toEqual({ hookRemoved: false, statusLineRemoved: false });
+    expect((await readSettings()).statusLine).toEqual(other);
+    expect(await exists(BACKUP)).toBe(false); // 바뀐 게 없으면 백업도 쓰기도 없음
+  });
+
+  it('백업은 두 가지를 지우기 전의 원본이다 (두 번째 백업이 덮어쓰지 않음)', async () => {
+    const original = JSON.stringify({
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: HOOK_COMMAND }] }] },
+      statusLine: ourStatusLine,
+    });
+    await writeFile(CLAUDE_SETTINGS, original);
+
+    await uninstallAll();
+
+    expect(await readFile(BACKUP, 'utf-8')).toBe(original);
+  });
+
+  it('settings.json이 없으면 아무것도 하지 않는다', async () => {
+    expect(await uninstallAll()).toEqual({ hookRemoved: false, statusLineRemoved: false });
+    expect(await exists(CLAUDE_SETTINGS)).toBe(false);
+  });
+
+  it('상태바만 설치돼 있어도 제거한다', async () => {
+    await writeFile(CLAUDE_SETTINGS, JSON.stringify({ statusLine: ourStatusLine }));
+    expect(await uninstallAll()).toEqual({ hookRemoved: false, statusLineRemoved: true });
+    expect((await readSettings()).statusLine).toBeUndefined();
   });
 });

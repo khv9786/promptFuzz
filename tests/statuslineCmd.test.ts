@@ -17,6 +17,7 @@ vi.mock('../src/hooks/manager.js', () => ({
     hoisted.backupCount.value += 1;
   }),
   CLAUDE_SETTINGS: '/fake/.claude/settings.json',
+  PROMPTFUZZ_STATUSLINE_COMMAND: 'promptfuzz status --line',
 }));
 
 import {

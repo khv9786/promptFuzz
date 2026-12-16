@@ -5,6 +5,8 @@ import { homedir } from 'node:os';
 
 export const CLAUDE_SETTINGS = join(homedir(), '.claude', 'settings.json');
 export const HOOK_COMMAND = 'promptfuzz tick';
+/** 우리가 설치하는 statusLine 명령 문자열 (식별 기준). */
+export const PROMPTFUZZ_STATUSLINE_COMMAND = 'promptfuzz status --line';
 
 interface HookEntry {
   type?: string;
@@ -119,17 +121,9 @@ export async function installHook(): Promise<{ alreadyInstalled: boolean }> {
   return { alreadyInstalled: false };
 }
 
-/**
- * 우리가 추가한 hook만 제거한다. 다른 hook은 보존.
- */
-export async function uninstallHook(): Promise<{ removed: boolean }> {
-  if (!existsSync(CLAUDE_SETTINGS)) return { removed: false };
-
-  const settings = await readSettings();
-  if (!settings.hooks?.Stop) return { removed: false };
-
-  // 수정 전 백업 (install과 동일 정책 — 남의 설정이므로 안전망).
-  await backupSettings();
+/** settings에서 우리 Stop hook만 제거(다른 hook 보존). 제거했으면 true. */
+function stripHook(settings: ClaudeSettings): boolean {
+  if (!settings.hooks?.Stop) return false;
 
   let removed = false;
   const filtered: HookMatcher[] = [];
@@ -155,9 +149,34 @@ export async function uninstallHook(): Promise<{ removed: boolean }> {
       delete settings.hooks;
     }
   }
+  return removed;
+}
 
-  await writeSettings(settings);
-  return { removed };
+/** settings에서 PromptFuzz 상태바만 제거(남의 statusLine은 보존). 제거했으면 true. */
+function stripStatusLine(settings: ClaudeSettings): boolean {
+  if (settings.statusLine?.command !== PROMPTFUZZ_STATUSLINE_COMMAND) return false;
+  delete settings.statusLine;
+  return true;
+}
+
+/**
+ * PromptFuzz가 추가한 Stop hook과 상태바를 함께 제거한다. 남의 설정은 보존.
+ * 한 번 읽고 한 번 쓴다 — 따로 지우면 두 번째 백업이 첫 결과로 원본 백업을 덮어씀.
+ * 바뀐 게 없으면 백업도 쓰기도 하지 않는다.
+ */
+export async function uninstallAll(): Promise<{ hookRemoved: boolean; statusLineRemoved: boolean }> {
+  if (!existsSync(CLAUDE_SETTINGS)) return { hookRemoved: false, statusLineRemoved: false };
+
+  const settings = await readSettings();
+  const hookRemoved = stripHook(settings);
+  const statusLineRemoved = stripStatusLine(settings);
+
+  if (hookRemoved || statusLineRemoved) {
+    // 수정 전 백업 (install과 동일 정책 — 남의 설정이므로 안전망).
+    await backupSettings();
+    await writeSettings(settings);
+  }
+  return { hookRemoved, statusLineRemoved };
 }
 
 export async function isInstalled(): Promise<boolean> {

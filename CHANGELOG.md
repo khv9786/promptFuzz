@@ -20,8 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `~/.claude/settings.json`이 읽을 수 없는 상태(BOM, 문법 오류 등)일 때 빈 설정으로 덮어써 기존 설정이 사라질 수 있던 문제 수정. 이제 아무것도 쓰지 않고 원인을 안내한다. 재설치가 원본 백업을 덮지 않고, 파일 권한과 symlink를 유지한다.
 - 손상된 `state.json`을 조용히 초기화해 누적·오프셋이 유실되던 문제 수정. 파일을 그대로 두고 `promptfuzz reset`을 안내한다. 상태 파일 쓰기를 원자적으로 바꾸고, 상태바·Stop hook·면도 등의 읽기-변경-저장을 lock으로 직렬화했다.
 
+- `reset`이 상태바(statusLine)를 지우지 않아, 남은 상태바가 삭제한 `~/.promptfuzz/`를 2초마다 다시 만들던 문제 수정. `reset`과 `uninstall`이 Stop hook과 PromptFuzz 상태바를 함께 제거한다(남의 statusLine은 보존). 한 번 읽고 한 번 백업·쓰기하므로 백업이 항상 제거 전 원본이다. `settings.json`을 읽을 수 없으면 `reset`은 경고 후 데이터 삭제만 진행한다(손상 복구용).
+- Windows에서 lock 파일이 막 삭제되는 순간 `EPERM`으로 상태 갱신이 실패할 수 있던 문제 수정(바쁨으로 처리해 재시도).
+
 ### Changed
 
+- `uninstall`이 hook뿐 아니라 PromptFuzz 상태바도 제거한다.
 - `state.json`에 `sessions`, `notifiedStage`, `lastMessageIds`, `countingVersion` 필드 추가. `currentSession`은 제거(읽을 때 자동 정리).
 - Stop hook(`tick`)은 stdin을 읽지 않는다.
 
