@@ -2,6 +2,7 @@ import { mkdir, readFile, open, rename, unlink, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { COUNTING_VERSION } from '../types/index.js';
 import type { BeardStage, PromptFuzzState, SessionTotal } from '../types/index.js';
 import { isValidProfileId, DEFAULT_PROFILE } from './profiles.js';
 import { isValidQuietHours } from './quietHours.js';
@@ -16,6 +17,7 @@ const CURRENT_VERSION = '1.0';
 function createInitialState(): PromptFuzzState {
   return {
     version: CURRENT_VERSION,
+    countingVersion: COUNTING_VERSION,
     installedAt: new Date().toISOString(),
     cumulativeTokens: 0,
     lastJsonlOffset: {},
@@ -176,6 +178,8 @@ function migrate(state: PromptFuzzState): PromptFuzzState {
     ...state,
     version: CURRENT_VERSION,
     onboardingShaveDone: state.onboardingShaveDone ?? false,
+    // defaults 스프레드가 구 state를 최신 버전으로 덮지 않게 명시 — 없으면 구 방식(1)
+    countingVersion: typeof state.countingVersion === 'number' ? state.countingVersion : 1,
   };
 
   // 손상되거나 수동 편집된 state.json 방어 — nullish 병합만으로는

@@ -148,7 +148,7 @@ Claude Buddy는 '비공식 마스코트'로서 작고 둥근 ASCII 캐릭터로 
 | ④ 따갑따갑 | 1.5M~5M | ▓▓▓ | `(╥﹏╥)` | "아빠 무서워요... 면도하고 와요..." | 강력권장 |
 | ⑤ 고슴도치 | 5M+ | ███ | `(;﹏;)` | "이제 안아주기 힘들어요... 푹 쉬다 와요" | 강제휴식 신호 |
 
-**프로필별 ⑤ 고슴도치 임계치**: light 1.5M / medium 5M / heavy 15M / extreme 50M. `promptfuzz config --threshold`로 전환. 실측 결과 Opus + Agent Teams 풀가동 시 하루 수천만 토큰에 도달해(관측 65M+), 단일 임계치로는 Sonnet 사용자와 동일 경험을 줄 수 없어 4단 프로필을 도입했다.
+**프로필별 ⑤ 고슴도치 임계치**: light 1.5M / medium 5M / heavy 15M / extreme 50M. `promptfuzz config --threshold`로 전환. 실측 결과 Opus + Agent Teams 풀가동 시 하루 수천만 토큰에 도달해(관측 65M+), 단일 임계치로는 Sonnet 사용자와 동일 경험을 줄 수 없어 4단 프로필을 도입했다. (주의: 이 관측치는 cache 읽기와 중복 줄을 포함한 구 집계 기준이다. 현재 기준(cache 읽기 제외·중복 제거)에서는 같은 사용이 약 1/16 수준이라, 한 사용자 실측(활동일 약 2M/일) 기준으로 `medium` 임계치가 대체로 유효하다. 프로필 재보정은 별도 과제.)
 
 ---
 
@@ -194,7 +194,7 @@ Claude Buddy는 '비공식 마스코트'로서 작고 둥근 ASCII 캐릭터로 
 | F14 | reset 명령 | P2 | `promptfuzz reset [--yes]` — 전체 초기화 (확인 후) |
 | F15 | 축약 알림 | P2 | `PROMPTFUZZ_COMPACT=1` — 단계 변화 알림 1줄 |
 | F16 | status 교육/요약 | P2 | 첫 5회 교육 멘트 + 최근 7일 미니 요약, `--json` |
-| F17 | status --line | P1 | `promptfuzz status --line` — Claude Code 상태바(statusLine)용 한 줄 출력. tick(JSONL 전체 스캔) 미호출, 상시 표시, 토큰 0. hook stdin에 세션 정보가 있으면 세션 토큰만 별도 저장(§13.4) |
+| F17 | status --line | P1 | `promptfuzz status --line` — Claude Code 상태바(statusLine)용 한 줄 출력. 상시 표시, 토큰 0. 호출마다 증분 스캔(변경 없으면 ~10ms)을 lock 없이 시도해 누적·오늘·세션을 같은 기준으로 갱신(§13.4) |
 
 ---
 
@@ -349,9 +349,11 @@ Hook이 *추적*이라면, statusLine은 *상시 표시*다. Claude Code 하단 
 }
 ```
 
-- `status --line`은 `tick()`(JSONL 전체 스캔 + 누적 토큰 갱신)을 호출하지 않는다. 다만 statusLine hook의 stdin에 `session_id`/`transcript_path`가 오면, 그 세션 파일만 증분 파싱해 `state.json`의 `currentSession`(오늘/세션 토큰 표시용)을 별도로 갱신·저장한다 — 완전한 읽기 전용은 아니며, 무거운 전체 스캔이 없다는 뜻으로 이해할 것.
+- `status --line`은 호출마다 `refreshState()`로 증분 스캔(offset 이후만 읽음, 변경 없으면 ~10ms)을 수행해 누적·오늘·세션 토큰을 같은 시점·같은 기준으로 갱신한다. `state.json` lock을 기다리지 않고 한 번만 시도하며, 다른 작업이 잡고 있으면 저장 없이 읽기만 한다. 변화가 있을 때만 저장한다.
+- 세션 토큰은 `state.json`의 `sessions`(세션 id → 누적)에서 읽는다. 세션 id는 로그 경로로 구분하며(`<project>/<session>.jsonl`, 서브에이전트는 `<session>/subagents/*.jsonl`을 부모 세션에 합산) 면도와 무관하게 세션 시작부터의 합계다. stdin에 `session_id`가 있으면 그 세션, 없으면 가장 최근 활동 세션을 보여준다.
+- 토큰 집계 기준: 같은 `message.id`는 한 번만 세고(content 블록마다 같은 usage 줄이 중복 기록됨), `input + cache 생성 + output`만 센다. cache 읽기는 같은 컨텍스트 재읽기라 제외한다(실측: 전체의 약 94%). 날짜별 기록은 엔트리 `timestamp`의 로컬 날짜 기준이다. 구 방식(중복·cache 읽기 포함)으로 저장된 state는 첫 스캔 때 남은 로그로 한 번 재구성한다(`countingVersion`).
 - statusLine은 Claude API 턴이 아니라 하버스가 실행하는 셸 명령이므로 **토큰을 소비하지 않는다**. (슬래시 커맨드로 상태를 확인하면 턴 1회의 컨텍스트가 다시 토큰으로 잡히는 "역설"이 있으나, statusLine은 그 역설이 없다.)
-- 역할 분담: **hook `tick` = 토큰 추적**(상태 갱신 + 단계 상승 알림 + 세션 갱신), **statusLine = 상시 표시**(+ 세션 토큰만 경량 갱신). 둘 다 토큰 0.
+- 역할 분담: **hook `tick` = 토큰 추적 + 단계 상승 알림**(알림 기준은 `notifiedStage`), **statusLine = 상시 표시**(+ 같은 증분 스캔으로 실시간 갱신, 알림은 판단하지 않음). 둘 다 토큰 0. 상태바가 `currentStage`를 먼저 올려도 알림은 `notifiedStage`와 비교하므로 사라지지 않는다.
 - statusLine hook stdin의 `context_window` 필드로 컨텍스트 창 잔여율도 표시한다. 이 값은 그 순간의 값을 그대로 보여줄 뿐 `state.json`에 저장하지 않는다.
 - 비파괴: `statusLine`은 단일 값이라 기존 설정이 있으면 백업 후 신중히 병합해야 한다(hook 배열과 달리 append 불가). v0.1.0에서는 옵트인 문서로 안내하며 자동 설치하지 않는다.
 

@@ -13,6 +13,10 @@ export interface ScanResult {
   byDay: Record<string, number>;
   /** 세션 id → 이번 스캔에서 늘어난 토큰 (서브에이전트는 부모 세션에 합산) */
   bySession: Record<string, number>;
+  /** 세션 id → 그 세션 로그 파일의 마지막 수정 시각(ms). 재구성 시 최근 세션 정렬용. */
+  sessionMtimes: Record<string, number>;
+  /** cutoffMs 이후 엔트리의 토큰 합 (재구성용) */
+  sinceCutoff: number;
   updatedOffsets: Record<string, number>;
   /** 파일별 마지막 message.id (다음 스캔의 중복 제거용) */
   updatedTails: Record<string, string[]>;
@@ -35,16 +39,20 @@ export function sessionIdOfFile(file: string): string {
  *
  * @param previousOffsets - 파일별로 마지막에 읽은 위치 (state.json에서)
  * @param previousTails - 파일별 직전 message.id 꼬리 (state.json에서)
+ * @param cutoffMs - 재구성용. 이 시각 이후 토큰을 sinceCutoff로 따로 합산
  */
 export async function scanAllSessions(
   previousOffsets: Record<string, number> = {},
   previousTails: Record<string, string[]> = {},
+  cutoffMs?: number,
 ): Promise<ScanResult> {
   if (!existsSync(CLAUDE_PROJECTS_DIR)) {
     return {
       totalDelta: { inputTokens: 0, outputTokens: 0, total: 0 },
       byDay: {},
       bySession: {},
+      sessionMtimes: {},
+      sinceCutoff: 0,
       updatedOffsets: previousOffsets,
       updatedTails: previousTails,
     };
@@ -55,14 +63,19 @@ export async function scanAllSessions(
   const updatedTails: Record<string, string[]> = { ...previousTails };
   const byDay: Record<string, number> = {};
   const bySession: Record<string, number> = {};
+  const sessionMtimes: Record<string, number> = {};
+  let sinceCutoff = 0;
   let totalInput = 0;
   let totalOutput = 0;
 
   for (const file of jsonlFiles) {
     const lastOffset = previousOffsets[file] ?? 0;
     let currentSize = 0;
+    let mtimeMs = 0;
     try {
-      currentSize = (await stat(file)).size;
+      const st = await stat(file);
+      currentSize = st.size;
+      mtimeMs = st.mtimeMs;
     } catch {
       continue;
     }
@@ -70,22 +83,33 @@ export async function scanAllSessions(
     if (currentSize <= lastOffset) continue;
 
     try {
-      const { delta, byDay: fileDays, newOffset, tailIds } = await parseJsonlFile(
+      const { delta, byDay: fileDays, newOffset, tailIds, sinceCutoff: fileSince } = await parseJsonlFile(
         file,
         lastOffset,
         previousTails[file] ?? [],
+        cutoffMs,
       );
+      sinceCutoff += fileSince;
       totalInput += delta.inputTokens;
       totalOutput += delta.outputTokens;
       for (const [day, n] of Object.entries(fileDays)) byDay[day] = (byDay[day] ?? 0) + n;
       if (delta.total > 0) {
         const sid = sessionIdOfFile(file);
         bySession[sid] = (bySession[sid] ?? 0) + delta.total;
+        sessionMtimes[sid] = Math.max(sessionMtimes[sid] ?? 0, mtimeMs);
       }
       updatedOffsets[file] = newOffset;
       updatedTails[file] = tailIds;
     } catch {
       continue;
+    }
+  }
+
+  // 삭제된 로그의 오프셋·꼬리는 정리. 목록 조회가 일부 실패해도 안전하도록 실제로 없는 파일만.
+  for (const file of Object.keys(updatedOffsets)) {
+    if (!existsSync(file)) {
+      delete updatedOffsets[file];
+      delete updatedTails[file];
     }
   }
 
@@ -97,6 +121,8 @@ export async function scanAllSessions(
     },
     byDay,
     bySession,
+    sessionMtimes,
+    sinceCutoff,
     updatedOffsets,
     updatedTails,
   };

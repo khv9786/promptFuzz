@@ -1,4 +1,10 @@
-export type BeardStage = 'smooth' | 'stubble' | 'bushy' | 'rugged' | 'hermit';
+/**
+ * 토큰 집계 방식 버전. 2 = message.id 중복 제거 + cache 읽기 제외.
+ * 저장된 state가 이보다 낮으면(1 = 구 방식) 다음 스캔 때 로그로 한 번 재구성한다.
+ */
+export const COUNTING_VERSION = 2;
+
+export type BeardStage ='smooth' | 'stubble' | 'bushy' | 'rugged' | 'hermit';
 
 /** 임계치 프로필 ID. 상세 정의는 src/state/profiles.ts. */
 export type ProfileId = 'light' | 'medium' | 'heavy' | 'extreme';
@@ -59,6 +65,8 @@ export interface PromptFuzzState {
   dailyLog: Record<string, DailyEntry>;
   statusViewCount: number;
   quietHours: { start: number; end: number } | null;
+  /** 저장 당시 집계 방식 버전. 없으면 현재 버전으로 간주(테스트·신규), 저장본 로드 시엔 migrate가 1을 채움. */
+  countingVersion?: number;
   /** 세션 id → 누적 토큰. 구버전 state엔 없음. */
   sessions?: Record<string, SessionTotal>;
   /** @deprecated sessions로 대체. 읽을 때 제거됨. */

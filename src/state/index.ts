@@ -1,15 +1,17 @@
 import { loadState, saveState, withStateLock } from './storage.js';
 import { scanAllSessions } from '../parser/index.js';
-import { stageFromTokens } from './stages.js';
+import { stageFromTokens, higherStage } from './stages.js';
 import { getProfile } from './profiles.js';
 import {
+  createEmptyDailyEntry,
   getLocalDateString,
   updateDailyTokens,
   recordDailyShave,
   recordDailyStretch,
   pruneOldEntries,
 } from './dailyLog.js';
-import type { BeardStage, PromptFuzzState, SessionTotal, StageInfo } from '../types/index.js';
+import { COUNTING_VERSION } from '../types/index.js';
+import type { BeardStage, DailyEntry, PromptFuzzState, SessionTotal, StageInfo } from '../types/index.js';
 
 export interface TickResult {
   state: PromptFuzzState;
@@ -43,13 +45,87 @@ function mergeSessions(
   return Object.fromEntries(recent);
 }
 
+interface ScanOutcome {
+  updated: PromptFuzzState;
+  stage: StageInfo;
+  newTokens: number;
+  changed: boolean;
+  /** 구 방식 데이터를 로그로 재구성한 경우 — 알림을 내지 않기 위한 신호 */
+  rebuilt: boolean;
+}
+
+/** from~to(포함) 로컬 날짜 문자열 목록. */
+function datesBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${from}T12:00:00`);
+  const end = new Date(`${to}T12:00:00`);
+  while (d <= end) {
+    out.push(getLocalDateString(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+/**
+ * 구 집계 방식(중복·캐시 읽기 포함)으로 쌓인 값을 남은 로그로 한 번 다시 계산한다.
+ * - 누적: 마지막 면도(없으면 설치) 이후 로그 합계
+ * - 일별: 로그가 남아 있는 날짜만 교체. 로그가 지워진 과거 날짜는 재계산할 수 없어 그대로 둠
+ * - 세션·오프셋: 전체 스캔 결과로 교체 (삭제된 로그 항목도 함께 정리)
+ */
+async function rebuildFromLogs(state: PromptFuzzState): Promise<ScanOutcome> {
+  const profile = getProfile(state.thresholdProfile);
+  const since = Date.parse(state.shaveHistory[state.shaveHistory.length - 1]?.at ?? state.installedAt);
+  const scan = await scanAllSessions({}, {}, Number.isNaN(since) ? 0 : since);
+
+  const cumulative = scan.sinceCutoff;
+  const stage = stageFromTokens(cumulative, profile);
+  const today = getLocalDateString(new Date());
+
+  const dailyLog: Record<string, DailyEntry> = { ...state.dailyLog };
+  const logDates = Object.keys(scan.byDay).sort();
+  if (logDates.length > 0) {
+    for (const date of datesBetween(logDates[0]!, today)) {
+      const tokens = scan.byDay[date] ?? 0;
+      const prev = dailyLog[date];
+      if (!prev && tokens === 0) continue;
+      const dayStage = stageFromTokens(tokens, profile).id;
+      dailyLog[date] = {
+        ...(prev ?? createEmptyDailyEntry(date)),
+        tokensAdded: tokens,
+        peakStage: date === today ? higherStage(dayStage, stage.id) : dayStage,
+      };
+    }
+  }
+
+  const sessions = Object.fromEntries(
+    Object.entries(scan.bySession)
+      .map(([id, tokens]): [string, SessionTotal] => [id, { tokens, updatedAt: scan.sessionMtimes[id] ?? 0 }])
+      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+      .slice(0, MAX_SESSIONS),
+  );
+
+  const updated: PromptFuzzState = {
+    ...state,
+    countingVersion: COUNTING_VERSION,
+    cumulativeTokens: cumulative,
+    lastJsonlOffset: scan.updatedOffsets,
+    lastMessageIds: scan.updatedTails,
+    currentStage: stage.id,
+    notifiedStage: stage.id,
+    sessions,
+    dailyLog: pruneOldEntries(dailyLog),
+  };
+  return { updated, stage, newTokens: 0, changed: true, rebuilt: true };
+}
+
 /**
  * 새 로그를 스캔해 누적·일별·세션 합계에 반영한다. 저장은 호출자 몫이고 lock 안에서 호출해야 한다.
  * notifiedStage는 건드리지 않는다 — 알림은 Stop hook(tick)만 판단.
  */
-async function applyScan(
-  state: PromptFuzzState,
-): Promise<{ updated: PromptFuzzState; stage: StageInfo; newTokens: number; changed: boolean }> {
+async function applyScan(state: PromptFuzzState): Promise<ScanOutcome> {
+  if ((state.countingVersion ?? COUNTING_VERSION) < COUNTING_VERSION) {
+    return rebuildFromLogs(state);
+  }
   const profile = getProfile(state.thresholdProfile);
   const { totalDelta, byDay, bySession, updatedOffsets, updatedTails } = await scanAllSessions(
     state.lastJsonlOffset,
@@ -81,7 +157,7 @@ async function applyScan(
     updated.currentStage !== state.currentStage ||
     !sameRecord(state.lastJsonlOffset, updatedOffsets, (x, y) => x === y);
 
-  return { updated, stage, newTokens: totalDelta.total, changed };
+  return { updated, stage, newTokens: totalDelta.total, changed, rebuilt: false };
 }
 
 /**
@@ -97,14 +173,15 @@ async function tickLocked(): Promise<TickResult> {
   const state = await loadState();
   const previousStage = state.notifiedStage ?? state.currentStage;
 
-  const { updated, stage, newTokens } = await applyScan(state);
+  const { updated, stage, newTokens, rebuilt } = await applyScan(state);
   const next: PromptFuzzState = { ...updated, notifiedStage: stage.id };
   await saveState(next);
 
   return {
     state: next,
     stage,
-    stageChanged: stage.id !== previousStage,
+    // 재구성으로 달라진 단계는 "자랐다"가 아니므로 알리지 않음
+    stageChanged: !rebuilt && stage.id !== previousStage,
     previousStage,
     newTokens,
   };
