@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-16
+
 ### Fixed
 
 - `stats`의 평균 면도 간격이 `조회 기간 ÷ 면도 횟수`로 계산되던 문제 수정. 기간 안의 실제 면도 시각 간격으로 계산하며, 면도가 2회 미만이면 표시하지 않는다.
