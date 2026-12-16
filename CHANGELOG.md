@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+### Fixed
+
+- `shave` 미니게임이 뜨기 전 0.3초가량 빈 화면이 보이던 문제 완화. 화면 라이브러리를 불러오기 전에 "면도 도구 꺼내는 중..."을 먼저 출력한다.
+
+### Added
+
+- 입력창 단축어 `면도게임`: 면도 미니게임을 새 터미널 창에서 연다. Claude Code 입력창은 그대로 쓸 수 있다. 현재 Windows만 지원하며 다른 OS에서는 `promptfuzz shave`를 안내한다. 이미 `shortcut install`을 한 사용자는 업데이트만 하면 된다.
+- `install` 완료 화면(이미 설치된 경우 포함)에서 입력창 단축어를 안내. 단축어가 이미 켜져 있으면 표시하지 않는다.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
