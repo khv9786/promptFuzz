@@ -92,7 +92,8 @@ export async function statsCommand(opts: StatsOptions = {}): Promise<void> {
     lines.push(`  완료율:           ${stats.completionRate}% (면도 대비)`);
   }
   if (stats.mostSeenCard) {
-    lines.push(`  가장 자주 본 카드: ${cardTitle(stats.mostSeenCard.id)} · ${stats.mostSeenCard.count}회`);
+    // stretchCardsShown은 최근 10장만 보관
+    lines.push(`  최근 10장 중 최다: ${cardTitle(stats.mostSeenCard.id)} · ${stats.mostSeenCard.count}회`);
   }
   lines.push('');
 

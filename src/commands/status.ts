@@ -148,7 +148,7 @@ export async function statusCommand(opts: StatusOptions = {}): Promise<void> {
     const avg = getStage(summary.avgStage);
     const parts = [
       theme.dim('최근 7일: ') +
-        theme.dim('평균 ') + theme.bold(`${numeralFor(summary.avgStage)} ${avg.nameKr}`) +
+        theme.dim('하루 최고 평균 ') + theme.bold(`${numeralFor(summary.avgStage)} ${avg.nameKr}`) +
         theme.dim(' · 면도 ') + theme.bold(`${summary.shaveCount}회`),
     ];
     if (summary.trend) {

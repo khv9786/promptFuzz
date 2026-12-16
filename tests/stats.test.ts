@@ -84,6 +84,31 @@ describe('computeStats', () => {
     expect(s.completionRate).toBeNull();
   });
 
+  it('평균 면도 간격은 조회 기간이 아니라 실제 면도 시각 사이 간격', () => {
+    const shaveHistory: ShaveRecord[] = [
+      { at: '2026-05-22T10:00:00Z', tokensAtShave: 1 },
+      { at: '2026-05-24T10:00:00Z', tokensAtShave: 1 },
+      { at: '2026-05-27T10:00:00Z', tokensAtShave: 1 },
+    ];
+    const s = computeStats(baseState({ shaveHistory }), 90, NOW);
+    expect(s.avgShaveIntervalDays).toBe(2.5);
+  });
+
+  it('조회 기간 밖의 면도는 간격 계산에서 빠지고, 1회뿐이면 null', () => {
+    const shaveHistory: ShaveRecord[] = [
+      { at: '2026-03-01T10:00:00Z', tokensAtShave: 1 },
+      { at: '2026-05-27T10:00:00Z', tokensAtShave: 1 },
+    ];
+    const s = computeStats(baseState({ shaveHistory }), 7, NOW);
+    expect(s.avgShaveIntervalDays).toBeNull();
+  });
+
+  it('완료율은 100%를 넘지 않는다 (면도 없이 스트레칭만 한 경우 포함)', () => {
+    const dailyLog = { [ds(1)]: entry({ date: ds(1), shaveCount: 1, stretchCount: 3 }) };
+    const s = computeStats(baseState({ dailyLog }), 90, NOW);
+    expect(s.completionRate).toBe(100);
+  });
+
   it('추세: 14일 미만이면 null', () => {
     const dailyLog = { [ds(1)]: entry({ date: ds(1), tokensAdded: 50_000, shaveCount: 1 }) };
     const s = computeStats(baseState({ dailyLog }), 90, NOW);

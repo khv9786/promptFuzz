@@ -56,7 +56,14 @@ export function computeStats(
   }
 
   const totalShaves = entries.reduce((s, e) => s + e.shaveCount, 0);
-  const avgShaveIntervalDays = totalShaves > 0 ? Math.round((days / totalShaves) * 10) / 10 : null;
+  const shaveTimes = state.shaveHistory
+    .map((rec) => Date.parse(rec.at))
+    .filter((t) => !Number.isNaN(t) && dates.includes(getLocalDateString(new Date(t))))
+    .sort((a, b) => a - b);
+  const avgShaveIntervalDays =
+    shaveTimes.length >= 2
+      ? Math.round(((shaveTimes[shaveTimes.length - 1]! - shaveTimes[0]!) / (shaveTimes.length - 1) / 86_400_000) * 10) / 10
+      : null;
 
   // 가장 무거운 면도: shaveHistory의 tokensAtShave 최대. 단계는 현재 프로필로 역산.
   let heaviestShave: HeaviestShave | null = null;
@@ -72,7 +79,8 @@ export function computeStats(
   }
 
   const totalStretches = entries.reduce((s, e) => s + e.stretchCount, 0);
-  const completionRate = totalShaves > 0 ? Math.round((totalStretches / totalShaves) * 100) : null;
+  // 스트레칭은 면도 없이도 기록되므로 상한 처리
+  const completionRate = totalShaves > 0 ? Math.min(100, Math.round((totalStretches / totalShaves) * 100)) : null;
 
   // 가장 자주 본 카드: stretchCardsShown 빈도. 동률이면 먼저 등장한 것.
   let mostSeenCard: { id: string; count: number } | null = null;
