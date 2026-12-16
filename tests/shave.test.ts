@@ -134,6 +134,7 @@ describe('shaveCommand 대화형', () => {
 
     try {
       await shaveCommand({ isTTY: true });
+      expect(String(logSpy.mock.calls[0]![0])).toContain('면도 도구 꺼내는 중'); // ink 로딩 전 첫 출력
       expect(errSpy).toHaveBeenCalledTimes(1);
       expect(String(errSpy.mock.calls[0]![0])).toContain('기록을 저장하지 못했어요');
       expect(process.exitCode).toBe(1);

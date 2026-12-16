@@ -58,6 +58,8 @@ async function runNonInteractive(before: PromptFuzzState): Promise<void> {
  * onAbort나 cumulativeTokens===0이면 ShaveGame은 스킵.
  */
 async function runInteractive(before: PromptFuzzState): Promise<void> {
+  // ink + react 로딩에 0.25초 안팎 — 그동안 빈 화면이 되지 않게 먼저 출력
+  console.log(theme.dim('🪒 면도 도구 꺼내는 중...'));
   const ink = await import('ink');
   const React = await import('react');
   const { ShaveGame } = await import('../ui/ShaveGame.js');
