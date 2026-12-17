@@ -17,5 +17,9 @@ coverage/
 /docs/demo.tape
 /docs/demo-setup.mjs
 
+# Claude Code가 mod 로드 시 생성하는 타입
+/buddy/plugin/.claude-plugin/types/
+/buddy/plugin/tsconfig.json
+
 # 커밋 메시지 임시 파일 (셸 파싱 이슈 우회용)
 .commit-msg.txt

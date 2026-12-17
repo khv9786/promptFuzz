@@ -1,0 +1,11 @@
+{
+  "name": "promptfuzz",
+  "owner": { "name": "khv9786" },
+  "plugins": [
+    {
+      "name": "promptfuzz-buddy",
+      "source": "./plugin",
+      "description": "PromptFuzz 아빠와 아이를 Claude Code 입력창 옆에 그립니다"
+    }
+  ]
+}

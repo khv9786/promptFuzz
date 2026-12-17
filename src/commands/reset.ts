@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { uninstallAll } from '../hooks/manager.js';
 import { PROMPTFUZZ_DIR } from '../state/storage.js';
+import { removeBuddyIfInstalled } from './buddy.js';
 import { theme } from '../ui/theme.js';
 
 export interface ResetOptions {
@@ -65,6 +66,9 @@ export async function resetCommand(opts: ResetOptions = {}): Promise<void> {
   }
 
   try {
+    // 설치 표식이 ~/.promptfuzz 안에 있어 삭제보다 먼저
+    await removeBuddyIfInstalled();
+
     // 1. hook·상태바 제거. 상태바를 남기면 삭제한 ~/.promptfuzz를 2초마다 다시 만든다.
     //    settings.json을 못 읽으면 건드리지 않고 데이터 삭제만 진행 — 손상 복구용 reset을 막지 않기 위함.
     try {

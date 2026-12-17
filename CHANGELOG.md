@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `promptfuzz buddy install` (옵트인): Claude Code 입력창 옆에 아빠와 아이를 띄운다. 수염 단계가 오르거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 수염 단계에 맞는 말풍선이 4초간 뜬다. Claude Code 2.1.351 이상. `buddy uninstall`, `uninstall`, `reset`이 제거한다.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

@@ -1,0 +1,7 @@
+{
+  "name": "promptfuzz-buddy",
+  "version": "0.1.0",
+  "description": "PromptFuzz 아빠와 아이를 Claude Code 입력창 옆에 그립니다",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

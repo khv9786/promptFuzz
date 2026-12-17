@@ -1,0 +1,166 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { Anim, Stage } from '../types'
+import { FRAME_MS, STAGES, chatLine, detect, framesOf, parseSnapshot, type Snapshot } from './scenes'
+
+const bubble = atom({ plugin: 'promptfuzz-buddy', key: 'bubble' } as const, '')
+const BUBBLE_MS = 4000
+let bubbleTimer: Timer | undefined
+let said: string[] = []
+
+const idle = (stage: Stage): Anim => ({ scene: 'idle', from: stage, to: stage, frame: 0 })
+
+const anim = atom({ plugin: 'promptfuzz-buddy', key: 'anim' } as const, idle('smooth'), { shape: 'v2' })
+
+// 옆자리에 그리는 mod 이름 목록
+const cells = atom({ plugin: 'promptfuzz-buddy', key: 'cells' } as const, [] as string[])
+
+const isRival = (name: string): boolean => /buddy/i.test(name) && name !== 'promptfuzz-buddy'
+
+const WIDTH = 24
+const POLL_MS = 2000
+const HOLD_MS = 4000
+
+let timer: Timer | undefined
+let hold: Timer | undefined
+let last: Snapshot | null = null
+let playing = false
+let seen = ''
+
+async function play($: EngineInterface, scene: Anim): Promise<void> {
+  timer?.cancel()
+  hold?.cancel()
+  playing = true
+  await update($, anim, () => scene)
+  const end = framesOf(scene).length - 1
+  let frame = 0
+  timer = $.clock.every(FRAME_MS[scene.scene], () => {
+    frame = Math.min(frame + 1, end)
+    void update($, anim, () => ({ ...scene, frame }))
+    if (frame < end) return
+    timer?.cancel()
+    hold = $.clock.after(HOLD_MS, () => {
+      playing = false
+      void update($, anim, () => idle(last?.stage ?? scene.to))
+    })
+  })
+}
+
+async function snapshot($: EngineInterface): Promise<Snapshot | null> {
+  const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+  if (!home) return null
+  try {
+    return parseSnapshot(await $.fs.read(`${home}/.promptfuzz/state.json`))
+  } catch {
+    return null
+  }
+}
+
+async function poll($: EngineInterface): Promise<void> {
+  const now = await snapshot($)
+  if (!now) return
+  const prev = last
+  last = now
+  const event = prev ? detect(prev, now) : null
+  if (event) return play($, event)
+  if (playing) return
+  const shown = await read($, anim)
+  if (shown.scene !== 'idle' || shown.to !== now.stage) await update($, anim, () => idle(now.stage))
+}
+
+export const register: Register = (on) => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'fuzz-demo',
+      description: 'PromptFuzz 애니메이션 미리 보기',
+      argumentHint: 'grow | shave [1-5]',
+      immediate: true,
+    })
+    await poll($)
+    $.clock.every(POLL_MS, () => void poll($))
+    return next(e)
+  })
+
+  on('command.run', { command: 'fuzz-demo' }, async ($, e) => {
+    const [scene, n] = e.args.trim().split(/\s+/)
+    if (scene === 'who') {
+      const names = await read($, cells)
+      return { text: `옆자리: ${names.length ? names.join(', ') : '없음'}`, isTextDisplayOnly: true }
+    }
+    const picked = n ? STAGES[Number(n) - 1] : undefined
+    const current = last?.stage ?? 'smooth'
+    if (scene === 'grow') {
+      const to = picked && picked !== 'smooth' ? picked : (STAGES[STAGES.indexOf(current) + 1] ?? 'hermit')
+      await play($, { scene, from: STAGES[STAGES.indexOf(to) - 1]!, to, frame: 0 })
+      return { text: '수염이 자라는 중...', isTextDisplayOnly: true }
+    }
+    if (scene === 'shave') {
+      const from = picked ?? (current === 'smooth' ? 'rugged' : current)
+      await play($, { scene, from: from === 'smooth' ? 'stubble' : from, to: 'smooth', frame: 0 })
+      return { text: '면도하는 중...', isTextDisplayOnly: true }
+    }
+    return { text: '/fuzz-demo grow [2-5] 또는 /fuzz-demo shave [2-5]', isTextDisplayOnly: true }
+  })
+
+  on('ui.message', async ($) => {
+    // 삐친 동안은 클릭 무시
+    if ((await read($, anim)).scene === 'bored') return {}
+    bubbleTimer?.cancel()
+    const line = chatLine(said, Math.random())
+    if (line === null) {
+      said = []
+      await update($, bubble, () => '')
+      const stage = last?.stage ?? 'smooth'
+      await play($, { scene: 'bored', from: stage, to: stage, frame: 0 })
+      return {}
+    }
+    said = [...said, line]
+    await update($, bubble, () => line)
+    bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, bubble, () => ''))
+    return {}
+  })
+
+  on('ui.render', { component: 'BesidePromptList' },($, e, next) => {
+    const names = [...e.props.plugins]
+    const key = names.join('\n')
+    if (key !== seen) {
+      seen = key
+      // 그리는 도중의 state 쓰기 회피
+      $.clock.after(0, () => void update($, cells, () => names))
+    }
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const rival = (await read($, cells)).find(isRival)
+    if (!rival) return next(e)
+    const { Text } = $.ui.resolve(e)
+    // 이름으로 추정한 감지라 상대를 그대로 밝힘
+    return <Text dimColor>{`🧔 지금 이 자리는 ${rival} 가 쓰고 있어요. 끄면 PromptFuzz 가족이 나와요`}</Text>
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    if (e.props.maxColumns < WIDTH) return next(e)
+    if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
+    const { Box, Text, Client } = $.ui.resolve(e)
+    // 폭 0 셀 유지 — 셀이 없으면 목록 hook이 안 불려 buddy 꺼짐을 감지 못함
+    if ((await read($, cells)).some(isRival)) return <Box width={0} />
+
+    const state = await read($, anim)
+    const frames = framesOf(state)
+    const frame = frames[state.frame] ?? frames[0]!
+    const line = await read($, bubble)
+    return (
+      <Box width={WIDTH} height={1}>
+        <Box position="absolute" bottom={0} left={0} flexDirection="column">
+          {line ? (
+            <Box width={WIDTH} borderStyle="round" borderColor="cyan" paddingX={1}>
+              <Text italic>{line}</Text>
+            </Box>
+          ) : null}
+          <Client key="sprite" module="./sprite.tsx" props={frame} width={WIDTH} height={5} />
+        </Box>
+      </Box>
+    )
+  })
+}

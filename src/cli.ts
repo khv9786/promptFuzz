@@ -12,6 +12,7 @@ import { resetCommand } from './commands/reset.js';
 import { infoCommand } from './commands/info.js';
 import { statsCommand } from './commands/stats.js';
 import { timeCommand } from './commands/time.js';
+import { buddyInstall, buddyUninstall } from './commands/buddy.js';
 import { statuslineInstall, statuslineUninstall, statuslineShow } from './commands/statusLine.js';
 import { promptCommand } from './commands/prompt.js';
 import { shortcutInstall, shortcutUninstall, shortcutShow } from './commands/shortcut.js';
@@ -152,6 +153,21 @@ statusline
   .command('uninstall')
   .description('상태바에서 PromptFuzz 수염을 제거합니다')
   .action(() => statuslineUninstall());
+
+const buddy = program
+  .command('buddy')
+  .description('입력창 옆 애니메이션 캐릭터를 설치하거나 제거합니다 (install / uninstall)')
+  .action(() => buddy.help());
+
+buddy
+  .command('install')
+  .description('Claude Code 입력창 옆에 아빠와 아이를 띄웁니다')
+  .action(() => buddyInstall());
+
+buddy
+  .command('uninstall')
+  .description('입력창 옆 캐릭터를 제거합니다')
+  .action(() => buddyUninstall());
 
 // 예상된 실패(손상 파일·lock 대기)는 스택 없이 메시지만
 const EXPECTED_ERRORS = new Set(['StateCorruptError', 'StateLockBusyError', 'SettingsReadError']);

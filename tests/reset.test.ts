@@ -36,6 +36,11 @@ vi.mock('../src/hooks/manager.js', () => ({
   }),
 }));
 
+// existsSync mock이 항상 true라 mock 없이는 실제 claude CLI 실행
+vi.mock('../src/commands/buddy.js', () => ({
+  removeBuddyIfInstalled: vi.fn(async () => {}),
+}));
+
 import { resetCommand } from '../src/commands/reset.js';
 
 const PROMPTFUZZ_DIR = join(homedir(), '.promptfuzz');

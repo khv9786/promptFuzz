@@ -88,6 +88,20 @@ promptfuzz shortcut install     # 선택: 입력창에서 면도·수염·시간
 
 > 💡 이후 모든 명령에서 `promptfuzz` 대신 짧은 별칭 `fuzz`를 써도 됩니다 (예: `fuzz install`, `fuzz shave`).
 
+## 입력창 옆 캐릭터 (선택)
+
+아빠와 아이를 Claude Code 입력창 옆에 띄웁니다. 수염이 자라거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 아이가 한마디 합니다.
+
+```bash
+promptfuzz buddy install     # 끄기: promptfuzz buddy uninstall
+```
+
+- Claude Code 2.1.351 이상, fullscreen 화면에서 보입니다. `/buddy`를 쓰고 있다면 꺼야 같은 자리에 나옵니다.
+- Claude Code에 로컬 플러그인으로 등록됩니다. `settings.json`에 항목이 추가되며, 변경 전 `settings.json.promptfuzz-buddy.bak`으로 백업합니다.
+- 읽는 것은 `~/.promptfuzz/state.json` 하나입니다. 대화 내용·네트워크 접근, 파일 쓰기는 없습니다.
+- npm 전역 폴더에서 바로 읽기 때문에 promptfuzz를 업데이트하면 함께 업데이트됩니다. Node 버전 전환 등으로 경로가 바뀌면 `buddy install`을 다시 실행해 주세요.
+- 미리 보기: 입력창에 `/fuzz-demo grow 5`, `/fuzz-demo shave 5`
+
 ## 플랫폼 지원
 
 PromptFuzz는 Node.js 기반 크로스 플랫폼 도구입니다.

@@ -9,6 +9,10 @@
   },
   "files": [
     "dist",
+    "buddy/.claude-plugin",
+    "buddy/plugin/.claude-plugin/plugin.json",
+    "buddy/plugin/hooks",
+    "buddy/plugin/types/index.d.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

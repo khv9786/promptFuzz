@@ -1,8 +1,10 @@
 import { uninstallAll } from '../hooks/manager.js';
+import { removeBuddyIfInstalled } from './buddy.js';
 import { theme } from '../ui/theme.js';
 
 export async function uninstallCommand(): Promise<void> {
   try {
+    await removeBuddyIfInstalled();
     const { hookRemoved, shortcutRemoved, statusLineRemoved } = await uninstallAll();
     if (!hookRemoved && !shortcutRemoved && !statusLineRemoved) {
       console.log(theme.warning('설치된 hook이나 상태바가 없습니다.'));
