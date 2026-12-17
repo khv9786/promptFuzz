@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- `promptfuzz time`: 이번 주 Claude와 함께한 시간과 토큰을 보여준다 (`--json` 지원). Claude Code 로그 기준 추정치이며 15분 넘게 조용하면 쉰 것으로 본다. 실행할 때 계산하고 저장하지 않는다.
+- 입력창 단축어 `시간`: `promptfuzz time`과 같은 화면. 이미 `shortcut install`을 한 사용자는 업데이트만 하면 된다.
+
+### Changed
+
+- 입력창 단축어 `면도`가 면도 미니게임을 새 터미널 창에서 연다 (Windows). 다른 OS이거나 창을 열 수 없으면 이전처럼 그 자리에서 면도한다.
+- `shave` 순서 변경: 거품 + 스트레칭 카드 → 면도 방식 선택 → 미니게임 → 만화 컷 결과. 스트레칭 화면에서 `q`를 누르면 면도하지 않는다.
+
 ## [0.2.1] - 2026-12-16
 
 ### Fixed
