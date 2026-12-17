@@ -231,6 +231,7 @@ promptfuzz status      # 오늘의 수염 보기
 promptfuzz shave       # 면도 미니게임 → 스트레칭 카드
 promptfuzz log         # 일자별 활동 잔디 보기
 promptfuzz stats       # 회고용 통계 요약
+promptfuzz time        # 이번 주 Claude와 함께한 시간 + 토큰 (추정, 저장 안 함)
 promptfuzz config      # 임계치 프로필 보기/변경
 promptfuzz info        # 진단용 환경 정보 (= --info)
 promptfuzz install     # Claude Code에 hook 등록

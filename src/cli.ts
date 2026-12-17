@@ -11,6 +11,7 @@ import { logCommand } from './commands/log.js';
 import { resetCommand } from './commands/reset.js';
 import { infoCommand } from './commands/info.js';
 import { statsCommand } from './commands/stats.js';
+import { timeCommand } from './commands/time.js';
 import { statuslineInstall, statuslineUninstall, statuslineShow } from './commands/statusLine.js';
 import { promptCommand } from './commands/prompt.js';
 import { shortcutInstall, shortcutUninstall, shortcutShow } from './commands/shortcut.js';
@@ -110,6 +111,12 @@ program
   .option('--days <n>', '최근 N일 (최대 90)')
   .option('--json', 'JSON으로 출력')
   .action((opts) => logCommand(opts));
+
+program
+  .command('time')
+  .description('이번 주 Claude와 함께한 시간과 토큰을 봅니다')
+  .option('--json', 'JSON으로 출력')
+  .action((opts) => timeCommand(opts));
 
 program
   .command('reset')

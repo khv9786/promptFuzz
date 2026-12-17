@@ -163,6 +163,28 @@ describe('parseJsonlFile 미완성 줄', () => {
   });
 });
 
+describe('parseJsonlFile onEntry', () => {
+  const collect = async (content: string): Promise<Array<[number, number]>> => {
+    await writeFile(jsonlPath, content);
+    const seen: Array<[number, number]> = [];
+    await parseJsonlFile(jsonlPath, 0, [], undefined, (at, tokens) => seen.push([at, tokens]));
+    return seen;
+  };
+  const ts = '2026-12-16T01:00:00.000Z';
+
+  it('시각과 input+output 토큰을 전달', async () => {
+    expect(await collect(msgLine('a', 100, 20, ts))).toEqual([[Date.parse(ts), 120]]);
+  });
+
+  it('같은 message.id는 한 번만 전달', async () => {
+    expect(await collect(msgLine('a', 100, 20, ts) + msgLine('a', 100, 20, ts))).toHaveLength(1);
+  });
+
+  it('timestamp가 없거나 깨졌으면 전달 안 함', async () => {
+    expect(await collect(msgLine('a', 10, 0) + msgLine('b', 10, 0, 'broken'))).toEqual([]);
+  });
+});
+
 describe('parseJsonlFile 날짜별 집계', () => {
   it('엔트리 timestamp의 로컬 날짜로 나눈다', async () => {
     const d1 = new Date(2026, 4, 27, 23, 50).toISOString();

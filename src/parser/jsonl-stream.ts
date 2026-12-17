@@ -29,12 +29,14 @@ const NEWLINE = 0x0a;
  * @param fromOffset - 마지막으로 읽은 바이트 오프셋
  * @param previousIds - 직전 파싱의 tailIds (청크 경계를 넘는 중복 제거)
  * @param cutoffMs - 지정하면 이 시각 이후 엔트리의 토큰을 sinceCutoff로 따로 합산
+ * @param onEntry - 중복 제거를 거친 엔트리의 시각(ms)·토큰. timestamp를 못 읽으면 호출 안 함
  */
 export async function parseJsonlFile(
   filePath: string,
   fromOffset: number = 0,
   previousIds: string[] = [],
   cutoffMs?: number,
+  onEntry?: (at: number, tokens: number) => void,
 ): Promise<ParseResult> {
   let inputTokens = 0;
   let outputTokens = 0;
@@ -64,8 +66,9 @@ export async function parseJsonlFile(
     outputTokens += found.output;
     const day = localDateOf(found.timestamp, fallbackDay);
     byDay[day] = (byDay[day] ?? 0) + found.input + found.output;
+    const at = typeof found.timestamp === 'string' ? Date.parse(found.timestamp) : NaN;
+    if (onEntry && !Number.isNaN(at)) onEntry(at, found.input + found.output);
     if (cutoffMs !== undefined) {
-      const at = typeof found.timestamp === 'string' ? Date.parse(found.timestamp) : NaN;
       // timestamp를 못 읽는 엔트리는 최근 것으로 간주해 포함
       if (Number.isNaN(at) || at >= cutoffMs) sinceCutoff += found.input + found.output;
     }

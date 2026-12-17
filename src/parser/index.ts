@@ -128,6 +128,26 @@ export async function scanAllSessions(
   };
 }
 
+/**
+ * sinceMs 이후의 활동 시각·토큰. 조회 전용 — offset·state를 건드리지 않음.
+ */
+export async function scanActivity(sinceMs: number): Promise<Array<{ at: number; tokens: number }>> {
+  if (!existsSync(CLAUDE_PROJECTS_DIR)) return [];
+  const points: Array<{ at: number; tokens: number }> = [];
+  for (const file of await findJsonlFiles(CLAUDE_PROJECTS_DIR)) {
+    try {
+      // append 전용 로그라 mtime이 범위 이전이면 읽을 필요 없음
+      if ((await stat(file)).mtimeMs < sinceMs) continue;
+      await parseJsonlFile(file, 0, [], undefined, (at, tokens) => {
+        if (at >= sinceMs) points.push({ at, tokens });
+      });
+    } catch {
+      continue;
+    }
+  }
+  return points;
+}
+
 async function findJsonlFiles(dir: string): Promise<string[]> {
   const results: string[] = [];
   try {
