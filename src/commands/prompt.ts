@@ -59,6 +59,18 @@ async function shaveReason(): Promise<string> {
   return lines.join('\n');
 }
 
+// 창을 못 열면 입력을 흘려보내지 않고 그 자리에서 면도
+async function shaveOrGameReason(opts: PromptCommandOptions): Promise<string> {
+  if (gameLaunchSpec(opts.platform ?? process.platform, process.argv[1])) {
+    try {
+      return await gameReason(opts);
+    } catch {
+      // 아래 즉시 면도로 진행
+    }
+  }
+  return shaveReason();
+}
+
 async function statusReason(): Promise<string> {
   const { state, stage } = await tick();
   const colorFn = stageColor(stage.id);
@@ -113,7 +125,7 @@ export async function promptCommand(opts: PromptCommandOptions = {}): Promise<vo
     if (!process.env.NO_COLOR && chalk.level === 0) chalk.level = 1;
 
     const reason =
-      shortcut === 'shave' ? await shaveReason()
+      shortcut === 'shave' ? await shaveOrGameReason(opts)
       : shortcut === 'game' ? await gameReason(opts)
       : shortcut === 'time' ? await timeReason()
       : await statusReason();

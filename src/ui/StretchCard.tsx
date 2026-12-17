@@ -11,9 +11,11 @@ export interface StretchCardProps {
   pickNext: (excludeId: string) => StretchCardData; // s 키 — 현재 카드를 뺀 다른 카드 (Enter 전까지 기록 안 함)
   onComplete: (cardId: string) => void;       // Enter
   onAbort: () => void;                         // q 또는 Ctrl+C
+  /** 면도 전 거품 단계. 주어지면 이 표정에 거품을 얹고 Enter 안내를 바꿈. */
+  latherFace?: string;
 }
 
-export function StretchCard({ initialCard, pickNext, onComplete, onAbort }: StretchCardProps): JSX.Element {
+export function StretchCard({ initialCard, pickNext, onComplete, onAbort, latherFace }: StretchCardProps): JSX.Element {
   const [card, setCard] = useState(initialCard);
   const [remaining, setRemaining] = useState(initialCard.durationSeconds);
 
@@ -61,6 +63,15 @@ export function StretchCard({ initialCard, pickNext, onComplete, onAbort }: Stre
 
   return (
     <Box flexDirection="column" borderStyle="round" borderTop={false} borderBottom={false} borderRight={false} paddingX={2}>
+      {latherFace ? (
+        <>
+          <Text>    .---.</Text>
+          <Text>{`   ${latherFace}   거품 올려 드릴게요.`}</Text>
+          <Text>{'   (#####)'}</Text>
+          <Text dimColor>{'  "아빠 거품 산타 같아요. 하고 오면 닦아 줄게요"'}</Text>
+          <Text> </Text>
+        </>
+      ) : null}
       <Text bold>🧘 {card.title}</Text>
       <Text> </Text>
       {card.steps.map((step, i) => (
@@ -73,7 +84,11 @@ export function StretchCard({ initialCard, pickNext, onComplete, onAbort }: Stre
         <Text>{`⏱  ${mins}:${secs}  [${bar}]`}</Text>
       )}
       <Text> </Text>
-      <Text dimColor>[Enter] 완료    [s] 다른 카드    [q] 닫기</Text>
+      <Text dimColor>
+        {latherFace
+          ? '[Enter] 면도하러 가기    [s] 다른 카드    [q] 다음에'
+          : '[Enter] 완료    [s] 다른 카드    [q] 닫기'}
+      </Text>
     </Box>
   );
 }

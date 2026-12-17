@@ -196,11 +196,10 @@ export function ShaveGame({
   return (
     <Box flexDirection="column">
       <Text> </Text>
-      <Text dimColor>  면도 전</Text>
-      <Text>{`    ${currentStage.devFace}  ${currentStage.beardArt}`}</Text>
-      <Text dimColor>{'      🪒  슥-삭...'}</Text>
-      <Text color="green">  면도 후</Text>
-      <Text color="green">{`    ${smooth.devFace}  ${smooth.beardArt} ✨`}</Text>
+      <Text>{`    ${currentStage.devFace}  ${currentStage.beardArt}   면도 전`}</Text>
+      <Text dimColor>{`    ${currentStage.devFace}  ${shavedBeard(currentStage.beardArt, 1, 3)}   슥-`}</Text>
+      <Text dimColor>{`    ( o_o )  ${shavedBeard(currentStage.beardArt, 2, 3)}   삭-`}</Text>
+      <Text color="green">{`    ${smooth.devFace}  ${smooth.beardArt}   매끈 ✨`}</Text>
       <Text> </Text>
       <Text bold color="green">{completionMessage}</Text>
       {buddyOneLiner ? <Text dimColor>{`  💬 ${buddyOneLiner}`}</Text> : null}
@@ -212,8 +211,6 @@ export function ShaveGame({
           <Text color="yellow">{milestoneRule}</Text>
         </>
       ) : null}
-      <Text> </Text>
-      <Text dimColor>→ 곧 스트레칭 카드를 띄울게요...</Text>
     </Box>
   );
 }

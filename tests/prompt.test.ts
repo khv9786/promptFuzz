@@ -51,7 +51,12 @@ async function* stdin(raw: string): AsyncGenerator<string> {
   yield raw;
 }
 
-const send = (prompt: string) => promptCommand({ input: stdin(JSON.stringify({ prompt })) });
+// 기본은 창을 못 여는 플랫폼 — 테스트 중 실제 게임 창 방지
+const send = (
+  prompt: string,
+  platform: NodeJS.Platform = 'linux',
+  open: () => Promise<void> = async () => {},
+) => promptCommand({ input: stdin(JSON.stringify({ prompt })), platform, open });
 
 function blockedReason(): string {
   expect(logs).toHaveLength(1);
@@ -92,7 +97,29 @@ describe('promptCommand', () => {
     expect(logs).toEqual([]);
   });
 
-  it('"면도"는 수염을 리셋하고 스트레칭 카드를 reason으로 보여준다', async () => {
+  it('Windows의 "면도"는 게임 창을 열고 여기서는 면도하지 않는다', async () => {
+    await grow(400_000);
+    const open = vi.fn(async () => {});
+
+    await send('면도', 'win32', open);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(blockedReason()).toContain('게임 창을 열었어요');
+    expect((await loadState()).shaveHistory).toHaveLength(0);
+  });
+
+  it('창 열기에 실패하면 "면도"는 그 자리에서 면도한다', async () => {
+    await grow(400_000);
+
+    await send('면도', 'win32', async () => {
+      throw new Error('spawn 실패');
+    });
+
+    expect(blockedReason()).toContain('매끈해졌어요');
+    expect((await loadState()).shaveHistory).toHaveLength(1);
+  });
+
+  it('창을 못 여는 OS의 "면도"는 수염을 리셋하고 스트레칭 카드를 reason으로 보여준다', async () => {
     await grow(400_000);
 
     await send('면도');

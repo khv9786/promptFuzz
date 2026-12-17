@@ -30,15 +30,24 @@ vi.mock('../src/parser/index.js', () => ({
 }));
 
 // 대화형 흐름용: 화면 없이 콜백만 즉시 진행시키는 ink 대역
-type InkProps = { onShaved?: () => void; onCompleted?: () => void; onAbort: () => void };
+type InkProps = {
+  onShaved?: () => void;
+  onCompleted?: () => void;
+  onComplete?: (cardId: string) => void;
+  onAbort: () => void;
+};
+const inkScript = vi.hoisted(() => ({ screens: [] as string[], abortCard: false }));
 vi.mock('ink', () => ({
   render: (el: { props: InkProps }) => {
     setTimeout(() => {
-      if (el.props.onCompleted) {
-        el.props.onShaved?.();
-        el.props.onCompleted();
+      if (el.props.onComplete) {
+        inkScript.screens.push('card');
+        if (inkScript.abortCard) el.props.onAbort();
+        else el.props.onComplete('turtle-neck');
       } else {
-        el.props.onAbort();
+        inkScript.screens.push('game');
+        el.props.onShaved?.();
+        el.props.onCompleted?.();
       }
     });
     return { unmount: () => {}, waitUntilExit: async () => {} };
@@ -126,9 +135,41 @@ describe('shaveCommand 비대화형', () => {
 });
 
 describe('shaveCommand 대화형', () => {
+  beforeEach(() => {
+    inkScript.screens = [];
+    inkScript.abortCard = false;
+  });
+
+  it('거품+스트레칭을 먼저 하고 게임으로 넘어간다', async () => {
+    hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'bushy' });
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await shaveCommand({ isTTY: true });
+      expect(inkScript.screens).toEqual(['card', 'game']);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('스트레칭 화면에서 q면 면도하지 않는다', async () => {
+    hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'bushy' });
+    inkScript.abortCard = true;
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await shaveCommand({ isTTY: true });
+      expect(inkScript.screens).toEqual(['card']);
+      expect(hoisted.state.current!.cumulativeTokens).toBe(50_000);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('저장이 lock 대기 초과로 실패해도 크래시 없이 안내한다', async () => {
     hoisted.state.current = baseState({ cumulativeTokens: 50_000, currentStage: 'bushy' });
-    vi.mocked(withStateLock).mockRejectedValueOnce(new Error('다른 작업이 진행 중'));
+    // 첫 lock은 카드 기록, 두 번째가 면도 저장
+    vi.mocked(withStateLock)
+      .mockImplementationOnce(async (fn) => fn())
+      .mockRejectedValueOnce(new Error('다른 작업이 진행 중'));
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

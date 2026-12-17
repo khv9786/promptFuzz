@@ -54,8 +54,8 @@ async function runNonInteractive(before: PromptFuzzState): Promise<void> {
 }
 
 /**
- * 대화형 흐름 — Ink dynamic import. ShaveGame → StretchCard 순.
- * onAbort나 cumulativeTokens===0이면 ShaveGame은 스킵.
+ * 대화형 흐름 — Ink dynamic import. 거품+StretchCard → ShaveGame 순.
+ * 카드에서 q면 면도 안 함, cumulativeTokens===0이면 카드만.
  */
 async function runInteractive(before: PromptFuzzState): Promise<void> {
   // ink + react 로딩에 0.25초 안팎 — 그동안 빈 화면이 되지 않게 먼저 출력
@@ -75,6 +75,14 @@ async function runInteractive(before: PromptFuzzState): Promise<void> {
   console.log(theme.info('🪒 면도 시작...'));
   console.log(theme.dim(`  ${before.cumulativeTokens.toLocaleString()} 토큰만큼 자랐던 수염을 정리합니다.`));
   console.log();
+
+  const stretched = await runStretchCardModal(
+    ink, React, StretchCard, before.stretchCardsShown, getStage(before.currentStage).devFace,
+  );
+  if (!stretched) {
+    console.log(theme.warning('다음에 면도해요.'));
+    return;
+  }
 
   // 완료 멘트는 면도 *후* 횟수(현재 history + 1)와 면도 직전 단계로 결정.
   const projectedShaveCount = before.shaveHistory.length + 1;
@@ -103,12 +111,7 @@ async function runInteractive(before: PromptFuzzState): Promise<void> {
     void app.waitUntilExit();
   });
 
-  if (result === 'aborted') {
-    console.log(theme.warning('다음에 면도해요.'));
-    return;
-  }
-
-  await runStretchCardModal(ink, React, StretchCard, before.stretchCardsShown);
+  if (result === 'aborted') console.log(theme.warning('다음에 면도해요.'));
 }
 
 /** UI 콜백에서 기다리지 않는 저장용 — lock 대기 초과 등이 unhandled rejection이 되지 않게. */
@@ -124,22 +127,26 @@ async function runStretchCardModal(
   React: typeof import('react'),
   StretchCardComp: typeof import('../ui/StretchCard.js')['StretchCard'],
   shown: string[],
-): Promise<void> {
+  latherFace?: string,
+): Promise<boolean> {
   const initialCard = randomStretchCard(shown);
 
-  await new Promise<void>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     const app = ink.render(
       React.createElement(StretchCardComp, {
         initialCard,
+        latherFace,
         pickNext: (excludeId: string) => randomStretchCard([...shown, excludeId]),
         onComplete: (cardId: string) => {
-          reportSaveFailure(recordStretchCard(cardId));
+          // 바로 이어지는 면도 저장과 lock을 다투지 않게 기록 후 진행
+          const saving = recordStretchCard(cardId);
+          reportSaveFailure(saving);
           app.unmount();
-          resolve();
+          void saving.then(() => resolve(true), () => resolve(true));
         },
         onAbort: () => {
           app.unmount();
-          resolve();
+          resolve(false);
         },
       }),
     );
