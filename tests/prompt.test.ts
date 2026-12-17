@@ -66,13 +66,14 @@ describe('matchShortcut', () => {
     ['  면도\n', 'shave'],
     ['면도'.normalize('NFD'), 'shave'], // macOS 조합형 한글
     ['수염', 'status'],
+    ['시간', 'time'],
     ['면도게임', 'game'],
     ['면도 게임', 'game'],
   ])('%j → %s', (input, expected) => {
     expect(matchShortcut(input)).toBe(expected);
   });
 
-  it.each(['', '면도 기능 고쳐줘', '면도게임 만들어줘', '면도해줘', '수염이 안 자라', '면도\n그리고 테스트 돌려', 'shave', 'toString', 'constructor'])(
+  it.each(['', '면도 기능 고쳐줘', '면도게임 만들어줘', '면도해줘', '수염이 안 자라', '시간 계산 고쳐줘', '면도\n그리고 테스트 돌려', 'shave', 'toString', 'constructor'])(
     '%j → 통과',
     (input) => {
       expect(matchShortcut(input)).toBeNull();
@@ -124,6 +125,15 @@ describe('promptCommand', () => {
     const state = await loadState();
     expect(state.cumulativeTokens).toBe(400_000);
     expect(state.shaveHistory).toHaveLength(0);
+  });
+
+  it('"시간"은 이번 주 활동을 보여주고 면도하지 않는다', async () => {
+    await grow(400_000);
+
+    await send('시간');
+
+    expect(blockedReason()).toContain('Claude와 함께한 시간');
+    expect((await loadState()).shaveHistory).toHaveLength(0);
   });
 
   it('내부 오류(손상된 state)면 막지 않고 통과시킨다', async () => {

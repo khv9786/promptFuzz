@@ -67,12 +67,12 @@ program
 
 const shortcut = program
   .command('shortcut')
-  .description('Claude Code 입력창 단축어(면도, 수염)를 켜거나 끕니다')
+  .description('Claude Code 입력창 단축어(면도, 수염, 시간)를 켜거나 끕니다')
   .action(() => shortcutShow());
 
 shortcut
   .command('install')
-  .description('입력창에서 "면도", "수염"을 쓸 수 있게 합니다')
+  .description('입력창에서 "면도", "수염", "시간"을 쓸 수 있게 합니다')
   .action(() => shortcutInstall());
 
 shortcut

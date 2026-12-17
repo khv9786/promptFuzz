@@ -77,7 +77,7 @@ PromptFuzz는 토큰 사용량을 추적해서 *당신(아빠)의 가상 수염*
 ```bash
 npm install -g promptfuzz
 promptfuzz install
-promptfuzz shortcut install     # 선택: 입력창에서 면도·수염·면도게임
+promptfuzz shortcut install     # 선택: 입력창에서 면도·수염·시간·면도게임
 ```
 
 `install` 명령은 `~/.claude/settings.json`에 Stop hook을 추가합니다. <br> 
@@ -128,6 +128,7 @@ promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
 |---|---|
 | `면도` | 수염 리셋 + 스트레칭 카드 1장 |
 | `수염` | 현재 수염 보기 |
+| `시간` | 이번 주 Claude와 함께한 시간 + 토큰 |
 | `면도게임` | 면도 미니게임을 새 터미널 창에서 열기 (Windows. 다른 OS는 `promptfuzz shave` 안내) |
 
 - **정확히 그 말일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.
@@ -237,7 +238,7 @@ promptfuzz info        # 진단용 환경 정보 (= --info)
 promptfuzz install     # Claude Code에 hook 등록
 promptfuzz uninstall   # hook·단축어·상태바 제거 (~/.promptfuzz/는 유지)
 promptfuzz statusline  # 상태바에 수염 표시 (install / uninstall)
-promptfuzz shortcut    # 입력창 단축어 "면도"·"수염" (install / uninstall)
+promptfuzz shortcut    # 입력창 단축어 "면도"·"수염"·"시간" (install / uninstall)
 promptfuzz reset       # 모든 데이터 + hook·상태바 완전 초기화 (확인 후)
 promptfuzz --help      # 전체 명령 보기
 ```
