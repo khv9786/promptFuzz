@@ -18,6 +18,7 @@ import {
   SHORTCUT_COMMAND,
   installHook,
   installShortcut,
+  installHooks,
   uninstallShortcut,
   isShortcutInstalled,
   uninstallAll,
@@ -173,5 +174,19 @@ describe('입력창 단축어 hook', () => {
     await expect(installShortcut()).rejects.toThrow(SettingsReadError);
     await expect(uninstallShortcut()).rejects.toThrow(SettingsReadError);
     expect(await readFile(CLAUDE_SETTINGS, 'utf-8')).toBe(BROKEN);
+  });
+});
+
+describe('installHooks (Stop + 단축어)', () => {
+  it('두 hook을 함께 넣고 백업은 원본을 유지한다', async () => {
+    const original = '{"model":"opus"}';
+    await writeFile(CLAUDE_SETTINGS, original);
+
+    expect(await installHooks()).toEqual({ hookAlreadyInstalled: false, shortcutAlreadyInstalled: false });
+    expect(await installHooks()).toEqual({ hookAlreadyInstalled: true, shortcutAlreadyInstalled: true });
+
+    expect(await isInstalled()).toBe(true);
+    expect(await isShortcutInstalled()).toBe(true);
+    expect(await readFile(BACKUP, 'utf-8')).toBe(original);
   });
 });

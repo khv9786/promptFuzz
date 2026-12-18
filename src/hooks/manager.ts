@@ -119,7 +119,24 @@ export function installHook(): Promise<{ alreadyInstalled: boolean }> {
   return addHook('Stop', HOOK_COMMAND);
 }
 
-/** 입력창 단축어(면도·수염)용 UserPromptSubmit hook. 옵트인. */
+/** Stop hook과 단축어 hook을 함께 등록. 따로 쓰면 두 번째 백업이 원본 백업을 덮어씀. */
+export async function installHooks(): Promise<{ hookAlreadyInstalled: boolean; shortcutAlreadyInstalled: boolean }> {
+  const settings = await readSettings();
+  const hookAlreadyInstalled = hasHook(settings, 'Stop', HOOK_COMMAND);
+  const shortcutAlreadyInstalled = hasHook(settings, 'UserPromptSubmit', SHORTCUT_COMMAND);
+  if (hookAlreadyInstalled && shortcutAlreadyInstalled) return { hookAlreadyInstalled, shortcutAlreadyInstalled };
+
+  await backupSettings();
+  settings.hooks ??= {};
+  if (!hookAlreadyInstalled) (settings.hooks.Stop ??= []).push({ hooks: [{ type: 'command', command: HOOK_COMMAND }] });
+  if (!shortcutAlreadyInstalled) {
+    (settings.hooks.UserPromptSubmit ??= []).push({ hooks: [{ type: 'command', command: SHORTCUT_COMMAND }] });
+  }
+  await writeSettings(settings);
+  return { hookAlreadyInstalled, shortcutAlreadyInstalled };
+}
+
+/** 입력창 단축어(면도·수염)용 UserPromptSubmit hook. */
 export function installShortcut(): Promise<{ alreadyInstalled: boolean }> {
   return addHook('UserPromptSubmit', SHORTCUT_COMMAND);
 }

@@ -80,10 +80,10 @@ PromptFuzz는 토큰 사용량을 추적해서 *당신(아빠)의 가상 수염*
 ```bash
 npm install -g promptfuzz
 promptfuzz install
-promptfuzz shortcut install     # 선택: 입력창에서 면도·수염·시간·면도게임
+promptfuzz shortcut install     # install 때 함께 켜짐 (면도·수염·시간·내역·면도게임)
 ```
 
-`install` 명령은 `~/.claude/settings.json`에 Stop hook을 추가합니다. <br> 
+`install` 명령은 `~/.claude/settings.json`에 Stop hook(수염 추적)과 UserPromptSubmit hook(입력창 단축어)을 추가합니다. <br> 
 기존 hook은 그대로 보존되고, 백업 파일(`settings.json.promptfuzz.bak`)도 자동 생성됩니다.
 
 > 💡 이후 모든 명령에서 `promptfuzz` 대신 짧은 별칭 `fuzz`를 써도 됩니다 (예: `fuzz install`, `fuzz shave`).
@@ -131,7 +131,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ## 사용 흐름 — 확인과 면도
 
 - **확인 (수동적)**: 상태바에 수염이 항상 표시됩니다. 아무것도 칠 필요 없습니다.
-- **면도 (능동적)**: 텁수룩해지면 Claude Code 입력창에 `면도`라고 치세요 (아래 단축어를 켠 경우). 미니게임까지 하고 싶다면 별도 터미널에서 `promptfuzz shave`.
+- **면도 (능동적)**: 텁수룩해지면 Claude Code 입력창에 `면도`라고 치세요 (아래 입력창 단축어). 미니게임까지 하고 싶다면 별도 터미널에서 `promptfuzz shave`.
 
 ### 입력창 단축어
 

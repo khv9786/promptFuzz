@@ -6,8 +6,10 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('../src/hooks/manager.js', () => ({
-  installHook: vi.fn(async () => ({ alreadyInstalled: hoisted.hookAlreadyInstalled })),
-  isShortcutInstalled: vi.fn(async () => hoisted.shortcutInstalled),
+  installHooks: vi.fn(async () => ({
+    hookAlreadyInstalled: hoisted.hookAlreadyInstalled,
+    shortcutAlreadyInstalled: hoisted.shortcutInstalled,
+  })),
 }));
 vi.mock('../src/state/storage.js', () => ({
   ensureDir: vi.fn(async () => {}),
@@ -34,16 +36,16 @@ describe('installCommand 단축어 안내', () => {
   });
 
   it.each([
-    { hook: false, shortcut: false, shown: true, name: '첫 설치 + 단축어 꺼짐' },
-    { hook: true, shortcut: false, shown: true, name: '이미 설치 + 단축어 꺼짐' },
-    { hook: false, shortcut: true, shown: false, name: '첫 설치 + 단축어 켜짐' },
-    { hook: true, shortcut: true, shown: false, name: '이미 설치 + 단축어 켜짐' },
-  ])('$name → 안내 $shown', async ({ hook, shortcut, shown }) => {
+    { hook: false, shortcut: false, name: '첫 설치' },
+    { hook: true, shortcut: false, name: '기존 설치에 단축어 추가' },
+    { hook: true, shortcut: true, name: '이미 모두 설치' },
+  ])('$name → 단축어 목록 표시', async ({ hook, shortcut }) => {
     hoisted.hookAlreadyInstalled = hook;
     hoisted.shortcutInstalled = shortcut;
 
     await installCommand();
 
-    expect(logs.join('\n').includes('promptfuzz shortcut install')).toBe(shown);
+    const out = logs.join('\n');
+    for (const word of ['면도', '수염', '시간', '내역']) expect(out).toContain(word);
   });
 });
