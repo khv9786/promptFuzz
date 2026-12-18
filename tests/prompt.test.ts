@@ -72,6 +72,7 @@ describe('matchShortcut', () => {
     ['면도'.normalize('NFD'), 'shave'], // macOS 조합형 한글
     ['수염', 'status'],
     ['시간', 'time'],
+    ['내역', 'breakdown'],
     ['면도게임', 'game'],
     ['면도 게임', 'game'],
   ])('%j → %s', (input, expected) => {
@@ -160,6 +161,15 @@ describe('promptCommand', () => {
     await send('시간');
 
     expect(blockedReason()).toContain('Claude와 함께한 시간');
+    expect((await loadState()).shaveHistory).toHaveLength(0);
+  });
+
+  it('"내역"은 이번 주 내역을 보여주고 면도하지 않는다', async () => {
+    await grow(400_000);
+
+    await send('내역');
+
+    expect(blockedReason()).toContain('400K');
     expect((await loadState()).shaveHistory).toHaveLength(0);
   });
 

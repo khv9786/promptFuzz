@@ -1,9 +1,10 @@
 import { readdir, stat } from 'node:fs/promises';
-import { join, basename, dirname } from 'node:path';
+import { join, basename, dirname, relative, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { parseJsonlFile } from './jsonl-stream.js';
 import type { UsageDelta } from '../types/index.js';
+import type { UsageEntry } from '../state/breakdown.js';
 
 export const CLAUDE_PROJECTS_DIR = join(homedir(), '.claude', 'projects');
 
@@ -146,6 +147,25 @@ export async function scanActivity(sinceMs: number): Promise<Array<{ at: number;
     }
   }
   return points;
+}
+
+/** sinceMs 이후의 엔트리별 사용 내역. 조회 전용. */
+export async function scanBreakdown(sinceMs: number): Promise<UsageEntry[]> {
+  if (!existsSync(CLAUDE_PROJECTS_DIR)) return [];
+  const entries: UsageEntry[] = [];
+  for (const file of await findJsonlFiles(CLAUDE_PROJECTS_DIR)) {
+    const projectDir = relative(CLAUDE_PROJECTS_DIR, file).split(sep)[0]!;
+    const isSubagent = basename(dirname(file)) === 'subagents';
+    try {
+      if ((await stat(file)).mtimeMs < sinceMs) continue;
+      await parseJsonlFile(file, 0, [], undefined, (at, tokens, meta) => {
+        if (at >= sinceMs) entries.push({ tokens, projectDir, isSubagent, ...meta });
+      });
+    } catch {
+      continue;
+    }
+  }
+  return entries;
 }
 
 async function findJsonlFiles(dir: string): Promise<string[]> {

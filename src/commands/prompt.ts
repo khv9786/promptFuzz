@@ -4,17 +4,20 @@ import { getStage, randomMessage } from '../state/stages.js';
 import { randomStretchCard } from '../data/stretches.js';
 import { renderDuo } from '../ui/duo.js';
 import { stageColor, theme } from '../ui/theme.js';
-import { scanActivity } from '../parser/index.js';
+import { scanActivity, scanBreakdown } from '../parser/index.js';
+import { summarizeBreakdown } from '../state/breakdown.js';
+import { renderBreakdown } from './breakdown.js';
 import { summarizeWeek, startOfWeek, IDLE_GAP_MS } from '../state/activeTime.js';
 import { renderTime } from './time.js';
 import { gameLaunchSpec, openWindow, type LaunchSpec } from './gameWindow.js';
 
-export type Shortcut = 'shave' | 'status' | 'game' | 'time';
+export type Shortcut = 'shave' | 'status' | 'game' | 'time' | 'breakdown';
 
 const SHORTCUTS: Record<string, Shortcut> = {
   면도: 'shave',
   수염: 'status',
   시간: 'time',
+  내역: 'breakdown',
   면도게임: 'game',
   '면도 게임': 'game',
 };
@@ -89,6 +92,10 @@ async function timeReason(): Promise<string> {
   return renderTime(summarizeWeek(await scanActivity(startOfWeek(now).getTime() - IDLE_GAP_MS), now));
 }
 
+async function breakdownReason(): Promise<string> {
+  return renderBreakdown(summarizeBreakdown(await scanBreakdown(startOfWeek(new Date()).getTime())));
+}
+
 async function gameReason(opts: PromptCommandOptions): Promise<string> {
   const spec = gameLaunchSpec(opts.platform ?? process.platform, process.argv[1]);
   if (!spec) {
@@ -128,6 +135,7 @@ export async function promptCommand(opts: PromptCommandOptions = {}): Promise<vo
       shortcut === 'shave' ? await shaveOrGameReason(opts)
       : shortcut === 'game' ? await gameReason(opts)
       : shortcut === 'time' ? await timeReason()
+      : shortcut === 'breakdown' ? await breakdownReason()
       : await statusReason();
     console.log(JSON.stringify({ decision: 'block', reason }));
   } catch {
