@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+업데이트 후 `promptfuzz install`을 한 번 더 실행하고 Claude Code를 새로 시작해 주세요.
+
+### Added
+
+- 입력창 단축어 `내역`: 이번 주 토큰이 어디에 쓰였는지 프로젝트·모델·서브에이전트 비중으로 보여준다. 입력할 때만 로그를 읽고 저장하지 않는다.
+- 아이 이름 바꾸기: 입력창 `아이이름 콩이` 또는 `promptfuzz name 콩이`. 한글 5자·영문 10자까지이며 buddy와 `수염`·`status` 화면에 반영된다.
+
+### Changed
+
+- `install`이 입력창 단축어(`UserPromptSubmit` hook)도 함께 켠다. 단축어를 꺼 둔 경우에도 다시 켜지며, `promptfuzz shortcut uninstall`로 끌 수 있다.
+- 상태바를 아이콘 표기로 변경: 📅 오늘 · 💬 세션 · 🔋 남은 컨텍스트. 단계 번호와 `shave` 글자는 뺐고, `PromptFuzz` 이름은 좁은 화면에서도 유지한다.
+- buddy의 대사를 아이 쪽 말풍선으로 표시한다.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

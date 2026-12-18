@@ -57,6 +57,24 @@ PromptFuzz는 토큰 사용량을 추적해서 *당신(아빠)의 가상 수염*
 "슬슬 정리할 때 아닐까요?"
 
 누적 400,000 토큰  ·  북슬북슬
+상태바: 🧔 수염(면도 이후) · 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트
+```
+
+**어디서 자랐는지 궁금하면** 입력창에 `내역`
+
+```
+❯ 내역
+
+🔍 이번 주 수염이 자란 곳
+
+  my-app        4.9M   60%
+  side-project  3.2M   39%
+  notes          70K    1%
+
+  Sonnet 86% · Haiku 14%
+  서브에이전트 비중 14%
+
+남아 있는 Claude Code 기록 기준이에요.
 ```
 
 **쉬고 싶어지면** 입력창에 `면도` — 새 창에서 거품을 올리고 스트레칭한 뒤 면도 게임이 시작됩니다
@@ -79,8 +97,7 @@ PromptFuzz는 토큰 사용량을 추적해서 *당신(아빠)의 가상 수염*
 
 ```bash
 npm install -g promptfuzz
-promptfuzz install
-promptfuzz shortcut install     # install 때 함께 켜짐 (면도·수염·시간·내역·면도게임)
+promptfuzz install     # hook 등록 + 입력창 단축어 켜기
 ```
 
 `install` 명령은 `~/.claude/settings.json`에 Stop hook(수염 추적)과 UserPromptSubmit hook(입력창 단축어)을 추가합니다. <br> 
@@ -90,7 +107,7 @@ promptfuzz shortcut install     # install 때 함께 켜짐 (면도·수염·시
 
 ## 입력창 옆 캐릭터 (선택)
 
-아빠와 아이를 Claude Code 입력창 옆에 띄웁니다. 수염이 자라거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 아이가 한마디 합니다.
+아빠와 아이를 Claude Code 입력창 옆에 띄웁니다. 수염이 자라거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 아이가 말풍선으로 한마디 합니다. 아이 이름은 `아이이름 콩이`로 바꿀 수 있습니다.
 
 ```bash
 promptfuzz buddy install     # 끄기: promptfuzz buddy uninstall
@@ -135,10 +152,10 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ### 입력창 단축어
 
-Claude Code를 떠나지 않고 면도할 수 있습니다. 한 번만 켜 두면 됩니다.
+Claude Code를 떠나지 않고 면도할 수 있습니다. `install` 때 함께 켜집니다.
 
 ```bash
-promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
+promptfuzz shortcut uninstall   # 끄기 (다시 켜기: promptfuzz shortcut install)
 ```
 
 | 입력창에 | 동작 |
@@ -158,17 +175,19 @@ promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
 
 ### 이 숫자는 무엇인가요?
 
-상태바 아이콘: 🧔 수염(마지막 면도 이후) · 📅 오늘 · 💬 이번 세션 · 🔋 남은 컨텍스트.
-
 상태바와 `status`에 표시되는 토큰은 **Claude Code 누적 사용량**입니다 (input + 캐시 생성 + output). 같은 컨텍스트를 다시 읽는 캐시 읽기는 세지 않고, 같은 메시지가 여러 줄로 기록돼도 한 번만 셉니다. "세션"은 서브에이전트까지 합친 그 세션의 합계이고 면도와 무관합니다. PromptFuzz 자체는 토큰을 쓰지 않으며, Claude Code를 사용할 때 백그라운드 hook이 자동 추적합니다.
 
 > **0.1.25 이하에서 업데이트하셨나요?** 수염이 갑자기 짧아져도 정상입니다. 이전 버전은 캐시 읽기와 중복 기록까지 세고 있었고, 0.1.26부터 첫 실행 때 남아 있는 로그로 한 번 다시 계산합니다.
 
-상태바가 넓으면 다음 정보도 함께 뜹니다 (좁으면 자동으로 생략됩니다):
+상태바의 아이콘은 다음을 뜻합니다 (값이 없거나 화면이 좁으면 생략됩니다):
 
-- **오늘** — 오늘 하루 동안 추가된 토큰 (면도와 무관하게 누적)
-- **세션** — 지금 이 대화(세션)에서 지금까지 쓴 토큰
-- **컨텍스트** — 지금 이 대화가 압축(compact)되기까지 남은 컨텍스트 창 비율(%)
+| 아이콘 | 의미 |
+|---|---|
+| 🧔 뒤의 숫자 | 수염 길이. 마지막 면도 이후 쓴 토큰 |
+| 📅 | 오늘 쓴 토큰 (면도와 무관) |
+| 💬 | 지금 이 대화(세션)에서 쓴 토큰 |
+| 🔋 | 이 대화가 압축(compact)되기까지 남은 컨텍스트 비율 |
+| 🪒 | 면도를 권하는 신호 (③ 북슬북슬 이상) |
 
 ## Claude Code 상태바에 수염 띄우기 (권장)
 
@@ -213,7 +232,7 @@ git 저장소 안에서 실행 중이면 이름 뒤에 현재 브랜치가 `[bra
 PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 🪒
 ```
 
-터미널이 넓으면 오늘/세션 토큰과 컨텍스트 창 잔여율도 함께 표시됩니다(좁으면 세션 → 오늘 → 컨텍스트 순으로 자동 생략):
+터미널이 넓으면 오늘/세션 토큰과 컨텍스트 창 잔여율도 함께 표시됩니다(좁으면 💬 → 📅 → 🔋 → 브랜치 → 단계명 순으로 자동 생략):
 
 ```
 PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 📅 120K · 💬 45K · 🔋 65% · 🪒
@@ -256,10 +275,11 @@ promptfuzz stats       # 회고용 통계 요약
 promptfuzz time        # 이번 주 Claude와 함께한 시간 + 토큰 (추정, 저장 안 함)
 promptfuzz config      # 임계치 프로필 보기/변경
 promptfuzz info        # 진단용 환경 정보 (= --info)
-promptfuzz install     # Claude Code에 hook 등록
+promptfuzz install     # Claude Code에 hook 등록 + 입력창 단축어
 promptfuzz uninstall   # hook·단축어·상태바 제거 (~/.promptfuzz/는 유지)
 promptfuzz statusline  # 상태바에 수염 표시 (install / uninstall)
 promptfuzz shortcut    # 입력창 단축어 "면도"·"수염"·"시간"·"내역" (install / uninstall)
+promptfuzz name        # 아이 이름 보기/변경 (name 콩이)
 promptfuzz reset       # 모든 데이터 + hook·상태바 완전 초기화 (확인 후)
 promptfuzz --help      # 전체 명령 보기
 ```
@@ -383,6 +403,7 @@ promptfuzz log --json       # 기계 판독용
 
 - **외부 통신 0** — 네트워크 호출, 텔레메트리, 분석 도구 일체 없음.
 - **본문 비저장·비전송** — JSONL의 `usage`(토큰 수치) 필드만 추출·저장하며, 대화 본문은 저장하거나 외부로 전송하지 않습니다. (JSON 파싱 과정에서 한 줄이 잠깐 메모리를 거치지만, `usage` 외에는 보존·전송·기록하지 않습니다.)
+- **입력창 단축어** — 입력한 내용은 단축어인지 확인하는 데만 쓰고 저장·전송하지 않습니다. `내역`은 볼 때만 계산하며 프로젝트 이름을 저장하지 않습니다.
 - **로컬 저장** — `~/.promptfuzz/state.json` (권한 0600).
 - **일자별 로그** — `dailyLog`는 토큰 수치·단계 정보만 저장하며 90일 후 자동 정리됩니다. 시간 단위 데이터나 메시지 내용은 일절 기록하지 않습니다.
 - **비파괴 hook 설치** — 기존 `~/.claude/settings.json` 보존 + 수정 전 백업, 원자적 쓰기(temp→rename)로 손상 방지. `uninstall`은 PromptFuzz가 추가한 hook과 상태바만 제거합니다.
