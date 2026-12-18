@@ -17,6 +17,7 @@ export function printShortcutList(): void {
   console.log('    ' + theme.info('수염') + theme.dim('      현재 수염 보기'));
   console.log('    ' + theme.info('시간') + theme.dim('      이번 주 Claude와 함께한 시간'));
   console.log('    ' + theme.info('내역') + theme.dim('      이번 주 수염이 자란 곳'));
+  console.log('    ' + theme.info('아이이름 콩이') + theme.dim('  아이 이름 바꾸기'));
   console.log('    ' + theme.info('면도게임') + theme.dim('  미니게임을 새 창에서 (Windows)'));
   console.log(theme.dim('  정확히 이 말일 때만 동작하고, Claude에게는 전달되지 않습니다.'));
 }

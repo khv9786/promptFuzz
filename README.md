@@ -147,6 +147,7 @@ promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
 | `수염` | 현재 수염 보기 |
 | `시간` | 이번 주 Claude와 함께한 시간 + 토큰 |
 | `내역` | 이번 주 수염이 자란 곳 (프로젝트·모델·서브에이전트 비중) |
+| `아이이름 콩이` | 아이 이름 바꾸기 (한글 5자·영문 10자까지, `아이이름 Claude`로 원복. 터미널: `promptfuzz name 콩이`) |
 | `면도게임` | 면도 미니게임을 새 터미널 창에서 열기 (Windows. 다른 OS는 `promptfuzz shave` 안내) |
 
 - **정확히 그 말일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.

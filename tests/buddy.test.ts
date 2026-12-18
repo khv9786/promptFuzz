@@ -120,7 +120,7 @@ describe('보조 함수', () => {
 });
 
 describe('scenes', () => {
-  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt });
+  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt, name: 'Claude' });
 
   it('단계 상승은 grow', () => {
     expect(detect(s('bushy'), s('hermit'))?.scene).toBe('grow');
@@ -144,6 +144,11 @@ describe('scenes', () => {
   });
   it('깨진 state.json은 null', () => {
     expect(parseSnapshot('{oops')).toBeNull();
+  });
+  it('buddyName을 읽고 규칙에 어긋나면 Claude', () => {
+    const read = (buddyName: unknown) => parseSnapshot(JSON.stringify({ currentStage: 'smooth', buddyName }))?.name;
+    expect(read('콩이')).toBe('콩이');
+    for (const bad of [undefined, 3, '두 단어', '여섯글자이름', 'a\u001b[31m']) expect(read(bad)).toBe('Claude');
   });
   it('모든 단계의 면도가 매끈으로 끝난다', () => {
     for (const from of STAGES.slice(1)) {

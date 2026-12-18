@@ -10,6 +10,7 @@ import {
   recordDailyStretch,
   pruneOldEntries,
 } from './dailyLog.js';
+import { DEFAULT_BUDDY_NAME } from './buddyName.js';
 import { COUNTING_VERSION } from '../types/index.js';
 import type { BeardStage, DailyEntry, PromptFuzzState, SessionTotal, StageInfo } from '../types/index.js';
 
@@ -230,6 +231,14 @@ async function shaveLocked(): Promise<PromptFuzzState> {
   updated = recordDailyShave(updated);
   await saveState(updated);
   return updated;
+}
+
+export function setBuddyName(name: string): Promise<void> {
+  return withStateLock(async () => {
+    const state = await loadState();
+    // 기본 이름은 필드를 비워 둠
+    await saveState({ ...state, buddyName: name === DEFAULT_BUDDY_NAME ? undefined : name });
+  });
 }
 
 export function recordStretchCard(cardId: string): Promise<void> {

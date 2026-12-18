@@ -71,6 +71,8 @@ export interface PromptFuzzState {
   sessions?: Record<string, SessionTotal>;
   /** @deprecated sessions로 대체. 읽을 때 제거됨. */
   currentSession?: SessionUsage | null;
+  /** 아이 캐릭터 이름. 없으면 'Claude'. */
+  buddyName?: string;
 }
 
 export interface UsageDelta {

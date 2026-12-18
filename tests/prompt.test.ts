@@ -11,7 +11,7 @@ vi.mock('node:os', async (importOriginal) => {
 import { homedir } from 'node:os';
 import { PROMPTFUZZ_DIR, STATE_FILE, loadState } from '../src/state/storage.js';
 import { CLAUDE_PROJECTS_DIR } from '../src/parser/index.js';
-import { matchShortcut, promptCommand } from '../src/commands/prompt.js';
+import { matchShortcut, matchRename, promptCommand } from '../src/commands/prompt.js';
 import { gameLaunchSpec } from '../src/commands/gameWindow.js';
 import { dirname, join } from 'node:path';
 
@@ -171,6 +171,30 @@ describe('promptCommand', () => {
 
     expect(blockedReason()).toContain('400K');
     expect((await loadState()).shaveHistory).toHaveLength(0);
+  });
+
+  it('"아이이름 콩이"는 이름을 저장하고 "수염" 화면에 반영한다', async () => {
+    await send('아이이름 콩이');
+    expect(blockedReason()).toContain('콩이');
+    expect((await loadState()).buddyName).toBe('콩이');
+
+    logs.length = 0;
+    await send('수염');
+    expect(blockedReason()).toContain('콩이');
+
+    logs.length = 0;
+    await send('아이이름 Claude');
+    expect((await loadState()).buddyName).toBeUndefined();
+  });
+
+  it('규칙에 어긋난 이름은 저장하지 않고 안내한다', async () => {
+    await send('아이이름 아주아주긴이름');
+    expect(blockedReason()).toContain('10칸');
+    expect((await loadState()).buddyName).toBeUndefined();
+  });
+
+  it.each(['아이이름', '아이이름 컬럼 추가해줘', '아이이름을 바꿔줘'])('%j 는 통과', (input) => {
+    expect(matchRename(input)).toBeNull();
   });
 
   it('내부 오류(손상된 state)면 막지 않고 통과시킨다', async () => {

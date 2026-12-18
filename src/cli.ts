@@ -10,6 +10,7 @@ import { configCommand } from './commands/config.js';
 import { logCommand } from './commands/log.js';
 import { resetCommand } from './commands/reset.js';
 import { infoCommand } from './commands/info.js';
+import { nameCommand } from './commands/name.js';
 import { statsCommand } from './commands/stats.js';
 import { timeCommand } from './commands/time.js';
 import { buddyInstall, buddyUninstall } from './commands/buddy.js';
@@ -80,6 +81,11 @@ shortcut
   .command('uninstall')
   .description('입력창 단축어를 끕니다')
   .action(() => shortcutUninstall());
+
+program
+  .command('name [name]')
+  .description('아이 캐릭터 이름을 보거나 바꿉니다')
+  .action((name) => nameCommand(name));
 
 program
   .command('status')

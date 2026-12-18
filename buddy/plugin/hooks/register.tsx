@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 import type { Anim, Stage } from '../types'
-import { FRAME_MS, STAGES, chatLine, detect, framesOf, parseSnapshot, type Snapshot } from './scenes'
+import { FRAME_MS, STAGES, chatLine, columnsOf, detect, framesOf, parseSnapshot, type Snapshot } from './scenes'
 
 const bubble = atom({ plugin: 'promptfuzz-buddy', key: 'bubble' } as const, '')
 const BUBBLE_MS = 4000
@@ -11,6 +11,8 @@ let said: string[] = []
 const idle = (stage: Stage): Anim => ({ scene: 'idle', from: stage, to: stage, frame: 0 })
 
 const anim = atom({ plugin: 'promptfuzz-buddy', key: 'anim' } as const, idle('smooth'), { shape: 'v2' })
+
+const kidName = atom({ plugin: 'promptfuzz-buddy', key: 'name' } as const, 'Claude')
 
 // 옆자리에 그리는 mod 이름 목록
 const cells = atom({ plugin: 'promptfuzz-buddy', key: 'cells' } as const, [] as string[])
@@ -61,6 +63,7 @@ async function poll($: EngineInterface): Promise<void> {
   if (!now) return
   const prev = last
   last = now
+  if ((await read($, kidName)) !== now.name) await update($, kidName, () => now.name)
   const event = prev ? detect(prev, now) : null
   if (event) return play($, event)
   if (playing) return
@@ -149,16 +152,21 @@ export const register: Register = (on) => {
     const state = await read($, anim)
     const frames = framesOf(state)
     const frame = frames[state.frame] ?? frames[0]!
-    const line = await read($, bubble)
+    // 클릭 멘트가 장면 대사보다 우선
+    const line = (await read($, bubble)) || (frame.sfx ? '' : frame.say)
+    const bubbleWidth = Math.min(WIDTH, Math.max(12, columnsOf(line) + 4))
+    const name = await read($, kidName)
     return (
       <Box width={WIDTH} height={1}>
         <Box position="absolute" bottom={0} left={0} flexDirection="column">
           {line ? (
-            <Box width={WIDTH} borderStyle="round" borderColor="cyan" paddingX={1}>
-              <Text italic>{line}</Text>
+            <Box width={WIDTH} justifyContent="flex-end">
+              <Box width={bubbleWidth} borderStyle="round" borderColor="cyan" paddingX={1}>
+                <Text italic>{line}</Text>
+              </Box>
             </Box>
           ) : null}
-          <Client key="sprite" module="./sprite.tsx" props={frame} width={WIDTH} height={5} />
+          <Client key="sprite" module="./sprite.tsx" props={{ ...frame, name, speaking: Boolean(line) }} width={WIDTH} height={5} />
         </Box>
       </Box>
     )

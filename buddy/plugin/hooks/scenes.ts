@@ -1,7 +1,8 @@
 import type { Anim, Stage } from '../types'
 
-export type Frame = { say: string; dad: string; chin: string; kid: string }
-export type Snapshot = { stage: Stage; shavedAt: string }
+// sfx: 효과음 (말풍선 없이 표시)
+export type Frame = { say: string; dad: string; chin: string; kid: string; sfx?: boolean }
+export type Snapshot = { stage: Stage; shavedAt: string; name: string }
 
 export const STAGES: readonly Stage[] = ['smooth', 'stubble', 'bushy', 'rugged', 'hermit']
 
@@ -62,6 +63,13 @@ export function chatLine(said: readonly string[], random: number): string | null
   return left[Math.floor(random * left.length)] ?? null
 }
 
+export const columnsOf = (s: string): number =>
+  [...s].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 1 : 2), 0)
+
+// src/state/buddyName.ts와 동일 기준
+const nameOf = (v: unknown): string =>
+  typeof v === 'string' && /^[\p{L}\p{N}_-]+$/u.test(v) && columnsOf(v) <= 10 ? v : 'Claude'
+
 export const FRAME_MS: Record<Anim['scene'], number> = { idle: 0, grow: 550, shave: 700, bored: 1600 }
 
 export function framesOf({ scene, from, to }: Pick<Anim, 'scene' | 'from' | 'to'>): Frame[] {
@@ -72,15 +80,15 @@ export function framesOf({ scene, from, to }: Pick<Anim, 'scene' | 'from' | 'to'
     return [
       { ...a, say: '' },
       { ...a, chin: mixed, say: '...어?' },
-      { ...b, dad: '( O_O )', kid: a.kid, say: '뾱!' },
+      { ...b, dad: '( O_O )', kid: a.kid, say: '뾱!', sfx: true },
       { ...b },
     ]
   }
   if (scene === 'shave') {
     return [
       { ...a, say: '' },
-      { ...a, chin: ' (###)', say: '거품!' },
-      ...STROKES[from].map((chin, i) => ({ ...a, chin, say: SOUNDS[i] ?? '' })),
+      { ...a, chin: ' (###)', say: '거품!', sfx: true },
+      ...STROKES[from].map((chin, i) => ({ ...a, chin, say: SOUNDS[i] ?? '', sfx: true })),
       { ...LOOK.smooth, chin: ' \\___/ *' },
     ]
   }
@@ -99,12 +107,12 @@ export function framesOf({ scene, from, to }: Pick<Anim, 'scene' | 'from' | 'to'
 
 export function parseSnapshot(raw: string): Snapshot | null {
   try {
-    const data = JSON.parse(raw) as { currentStage?: unknown; shaveHistory?: unknown }
+    const data = JSON.parse(raw) as { currentStage?: unknown; shaveHistory?: unknown; buddyName?: unknown }
     const stage = STAGES.find((s) => s === data.currentStage)
     if (!stage) return null
     const history = Array.isArray(data.shaveHistory) ? data.shaveHistory : []
     const last = history[history.length - 1] as { at?: unknown } | undefined
-    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '' }
+    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '', name: nameOf(data.buddyName) }
   } catch {
     return null
   }
