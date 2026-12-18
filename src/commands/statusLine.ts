@@ -1,7 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import { theme } from '../ui/theme.js';
 import type { StageInfo } from '../types/index.js';
-import { STAGE_ORDER } from '../state/stages.js';
 import { visualWidth } from '../ui/duo.js';
 import {
   readSettings,
@@ -25,36 +24,16 @@ export function formatCompactTokens(n: number): string {
   return String(n);
 }
 
-const NUMERAL = ['①', '②', '③', '④', '⑤'] as const;
-
-function numeralFor(id: StageInfo['id']): string {
-  return NUMERAL[STAGE_ORDER.indexOf(id)] ?? '';
-}
-
 /**
  * Claude Code 상태바(statusLine)용 한 줄 문자열. 평문(ANSI 색 없음).
+ * columns에 맞는 가장 풍부한 버전 선택. 생략 순서: 세션 → 오늘 → 컨텍스트 → 브랜치 → 단계명.
  *
- * **터미널 너비 적응**: columns(=COLUMNS)에 맞는 *가장 풍부한* 버전을 고른다.
- * Claude Code가 무식하게 뒤를 자르기 전에 우리가 먼저 줄여, 핵심(수염 글리프 +
- * 단계 + 🪒 면도 신호)을 끝까지 보존한다.
- * 생략 순서: 세션 → 오늘 → 컨텍스트 잔여율 → 이름 → "shave" 텍스트 → 단계명.
- * 컨텍스트 잔여율은 "지금 압축 임박 여부"라 오늘/세션보다 더 오래 남긴다.
+ *   최상: PromptFuzz 🧔 \WWW/ 고슴도치 28.8M · 📅 120K · 💬 45K · 🔋 65% · 🪒
+ *   최소: PromptFuzz 🧔 \WWW/ 28.8M · 🪒
  *
- *   최상: PromptFuzz 🧔 \WWW/ ⑤ 고슴도치 · 28.8M · 오늘 120K · 세션 45K · 컨텍스트 65% · 🪒 shave
- *   상3:  PromptFuzz 🧔 \WWW/ ⑤ 고슴도치 · 28.8M · 오늘 120K · 컨텍스트 65% · 🪒 shave   (세션 생략)
- *   상2:  PromptFuzz 🧔 \WWW/ ⑤ 고슴도치 · 28.8M · 컨텍스트 65% · 🪒 shave              (오늘도 생략)
- *   풀:   PromptFuzz 🧔 \WWW/ ⑤ 고슴도치 · 28.8M · 🪒 shave                            (컨텍스트도 생략)
- *   중간: 🧔 \WWW/ ⑤ 고슴도치 · 28.8M · 🪒
- *   축약: 🧔 \WWW/ ⑤ · 28.8M · 🪒
- *
- * 임계값은 하드코딩하지 않고 각 버전의 visualWidth를 columns와 직접 비교한다
- * (토큰 자릿수 변동까지 자동 반영). columns 없음/NaN/0이면 최상위 버전 (구버전 호환).
- * 면도 신호(🪒)는 ③ 북슬북슬 이상에서 *모든 버전*에 유지 — 절대 생략 안 함.
- *
- * gitBranch가 있으면 이름 바로 뒤에 `[branch]`로 붙는다(이름이 남는 버전에만). mid/short는
- * 이름 자체가 생략되는 버전이라 브랜치도 함께 자동 생략된다 — 별도 처리 불필요.
- * todayTokens/sessionTokens/contextRemainingPercent를 안 넘기면 기존과 동일한 문자열(하위호환).
- * 순수 함수: state를 읽지 않고 인자만으로 결정 → 단위 테스트 가능.
+ * 아이콘: 🧔 수염(면도 이후) · 📅 오늘 · 💬 세션 · 🔋 남은 컨텍스트.
+ * 이름은 모든 버전에 유지, 🪒는 ③ 북슬북슬 이상에서 유지.
+ * columns 없음/NaN/0이면 최상위 버전.
  */
 export function formatStatusLine(
   cumulativeTokens: number,
@@ -67,37 +46,30 @@ export function formatStatusLine(
 ): string {
   const hasShave = stage.id === 'bushy' || stage.id === 'rugged' || stage.id === 'hermit';
   const tokens = formatCompactTokens(cumulativeTokens);
-  const num = numeralFor(stage.id);
-  const beard = stage.beardArt;
   const name = gitBranch ? `PromptFuzz[${gitBranch}]` : 'PromptFuzz';
 
-  const build = (head: string, extras: string[], shave: string | null): string =>
-    [head, tokens, ...extras, ...(hasShave && shave ? [shave] : [])].join(' · ');
+  const build = (head: string, extras: string[] = []): string =>
+    [`${head} ${tokens}`, ...extras, ...(hasShave ? ['🪒'] : [])].join(' · ');
 
-  // 0/null이면 굳이 안 보여줌 ("오늘 0"은 노이즈).
-  const todayExtra = todayTokens ? [`오늘 ${formatCompactTokens(todayTokens)}`] : [];
-  const sessionExtra = sessionTokens ? [`세션 ${formatCompactTokens(sessionTokens)}`] : [];
-  const contextExtra = typeof contextRemainingPercent === 'number'
-    ? [`컨텍스트 ${Math.round(contextRemainingPercent)}%`]
+  // 0/null은 노이즈라 생략
+  const today = todayTokens ? [`📅 ${formatCompactTokens(todayTokens)}`] : [];
+  const session = sessionTokens ? [`💬 ${formatCompactTokens(sessionTokens)}`] : [];
+  const context = typeof contextRemainingPercent === 'number'
+    ? [`🔋 ${Math.round(contextRemainingPercent)}%`]
     : [];
 
-  const fullHead = `${name} 🧔 ${beard} ${num} ${stage.nameKr}`;
-  const richest = build(fullHead, [...todayExtra, ...sessionExtra, ...contextExtra], '🪒 shave');
-  const noSession = build(fullHead, [...todayExtra, ...contextExtra], '🪒 shave');
-  const contextOnly = build(fullHead, contextExtra, '🪒 shave');
-  const full = build(fullHead, [], '🪒 shave');
-  const mid = build(`🧔 ${beard} ${num} ${stage.nameKr}`, [], '🪒');
-  const short = build(`🧔 ${beard} ${num}`, [], '🪒');
+  const head = `${name} 🧔 ${stage.beardArt} ${stage.nameKr}`;
+  const richest = build(head, [...today, ...session, ...context]);
+  if (typeof columns !== 'number' || !Number.isFinite(columns) || columns <= 0) return richest;
 
-  if (typeof columns === 'number' && Number.isFinite(columns) && columns > 0) {
-    if (visualWidth(richest) <= columns) return richest;
-    if (visualWidth(noSession) <= columns) return noSession;
-    if (visualWidth(contextOnly) <= columns) return contextOnly;
-    if (visualWidth(full) <= columns) return full;
-    if (visualWidth(mid) <= columns) return mid;
-    return short;
-  }
-  return richest;
+  const candidates = [
+    richest,
+    build(head, [...today, ...context]),
+    build(head, context),
+    build(head),
+    build(`PromptFuzz 🧔 ${stage.beardArt} ${stage.nameKr}`),
+  ];
+  return candidates.find((c) => visualWidth(c) <= columns) ?? build(`PromptFuzz 🧔 ${stage.beardArt}`);
 }
 
 // ── statusline install/uninstall 명령 ──────────────────────────────────
@@ -196,7 +168,7 @@ export async function statuslineInstall(opts: StatuslineOptions = {}): Promise<v
 
   output.write(theme.success('✓ Claude Code 상태바에 수염을 추가했습니다.') + '\n');
   output.write(theme.dim('  Claude Code를 재시작하면 하단에 표시됩니다:') + '\n\n');
-  output.write('  PromptFuzz 🧔 \\www/ ④ 따갑따갑 · 3.2M · 🪒 shave\n');
+  output.write('  PromptFuzz 🧔 \\www/ 따갑따갑 3.2M · 🪒\n');
 }
 
 export async function statuslineUninstall(opts: StatuslineOptions = {}): Promise<void> {

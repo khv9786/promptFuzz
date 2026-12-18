@@ -157,6 +157,8 @@ promptfuzz shortcut install     # 끄기: promptfuzz shortcut uninstall
 
 ### 이 숫자는 무엇인가요?
 
+상태바 아이콘: 🧔 수염(마지막 면도 이후) · 📅 오늘 · 💬 이번 세션 · 🔋 남은 컨텍스트.
+
 상태바와 `status`에 표시되는 토큰은 **Claude Code 누적 사용량**입니다 (input + 캐시 생성 + output). 같은 컨텍스트를 다시 읽는 캐시 읽기는 세지 않고, 같은 메시지가 여러 줄로 기록돼도 한 번만 셉니다. "세션"은 서브에이전트까지 합친 그 세션의 합계이고 면도와 무관합니다. PromptFuzz 자체는 토큰을 쓰지 않으며, Claude Code를 사용할 때 백그라운드 hook이 자동 추적합니다.
 
 > **0.1.25 이하에서 업데이트하셨나요?** 수염이 갑자기 짧아져도 정상입니다. 이전 버전은 캐시 읽기와 중복 기록까지 세고 있었고, 0.1.26부터 첫 실행 때 남아 있는 로그로 한 번 다시 계산합니다.
@@ -201,19 +203,19 @@ Claude Code를 재시작하면 하단에 수염이 표시됩니다. 이미 다�
 Claude Code를 재시작하면 하단에 표시됩니다:
 
 ```
-PromptFuzz 🧔 \www/ ④ 따갑따갑 · 3.2M · 🪒 shave
+PromptFuzz 🧔 \www/ 따갑따갑 3.2M · 🪒
 ```
 
 git 저장소 안에서 실행 중이면 이름 뒤에 현재 브랜치가 `[branch]`로 함께 표시됩니다 (detached HEAD는 짧은 SHA로 대체, git repo가 아니면 자동 생략):
 
 ```
-PromptFuzz[main] 🧔 \www/ ④ 따갑따갑 · 3.2M · 🪒 shave
+PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 🪒
 ```
 
 터미널이 넓으면 오늘/세션 토큰과 컨텍스트 창 잔여율도 함께 표시됩니다(좁으면 세션 → 오늘 → 컨텍스트 순으로 자동 생략):
 
 ```
-PromptFuzz[main] 🧔 \www/ ④ 따갑따갑 · 3.2M · 오늘 120K · 세션 45K · 컨텍스트 65% · 🪒 shave
+PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 📅 120K · 💬 45K · 🔋 65% · 🪒
 ```
 
 ## 수염 5단계

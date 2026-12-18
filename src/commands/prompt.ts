@@ -84,6 +84,7 @@ async function statusReason(): Promise<string> {
     '',
     theme.dim('누적 ') + theme.bold(state.cumulativeTokens.toLocaleString()) +
       theme.dim(' 토큰  ·  ') + colorFn(stage.nameKr),
+    theme.dim('상태바: 🧔 수염(면도 이후) · 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트'),
   ].join('\n');
 }
 
