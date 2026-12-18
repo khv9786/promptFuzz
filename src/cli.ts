@@ -33,7 +33,7 @@ if (process.argv.includes('--info')) {
 
 function printWelcome(): void {
   const lines = [
-    chalk.cyan.bold('🧔 PromptFuzz') + chalk.cyan(' — 토큰을 수염으로, 휴식을 면도로'),
+    chalk.cyan.bold('🧔 PromptFuzz') + chalk.cyan(' — 아빠 수염이 따가워지면, 쉴 시간이에요'),
     '',
     '  ' + chalk.bold('promptfuzz status') + chalk.dim('       오늘의 수염 보기'),
     '  ' + chalk.bold('promptfuzz shave') + chalk.dim('        면도하고 스트레칭'),
@@ -49,7 +49,7 @@ const program = new Command();
 
 program
   .name('promptfuzz')
-  .description('토큰을 수염으로, 휴식을 면도로 — Claude Code 사용 시간 관리 토이')
+  .description('아빠 수염이 따가워지면, 쉴 시간이에요 — Claude Code 휴식 토이')
   .version(pkg.version);
 
 program
