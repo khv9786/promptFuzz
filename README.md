@@ -58,7 +58,7 @@ PromptFuzz는 토큰 사용량을 추적해서 *당신(아빠)의 가상 수염*
 "슬슬 정리할 때 아닐까요?"
 
 누적 400,000 토큰  ·  북슬북슬
-상태바: 🧔 수염(면도 이후) · 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트
+상태바: 브랜치 · 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트 · ⏳ 5시간 사용률
 ```
 
 **어디서 자랐는지 궁금하면** 입력창에 `내역`
@@ -148,7 +148,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ## 사용 흐름 — 확인과 면도
 
-- **확인 (수동적)**: 상태바에 수염이 항상 표시됩니다. 아무것도 칠 필요 없습니다.
+- **확인 (수동적)**: 상태바에 오늘 사용량·컨텍스트·5시간 사용률이 항상 표시됩니다. 수염 단계는 입력창에 `수염`을 치면 볼 수 있어요.
 - **면도 (능동적)**: 텁수룩해지면 Claude Code 입력창에 `면도`라고 치세요 (아래 입력창 단축어). 미니게임까지 하고 싶다면 별도 터미널에서 `promptfuzz shave`.
 
 ### 입력창 단축어
@@ -184,15 +184,16 @@ promptfuzz shortcut uninstall   # 끄기 (다시 켜기: promptfuzz shortcut ins
 
 | 아이콘 | 의미 |
 |---|---|
-| 🧔 뒤의 숫자 | 수염 길이. 마지막 면도 이후 쓴 토큰 |
+| `PromptFuzz[main]` | 이름과 현재 git 브랜치 |
 | 📅 | 오늘 쓴 토큰 (면도와 무관) |
 | 💬 | 지금 이 대화(세션)에서 쓴 토큰 |
 | 🔋 | 이 대화가 압축(compact)되기까지 남은 컨텍스트 비율 |
-| 🪒 | 면도를 권하는 신호 (③ 북슬북슬 이상) |
+| ⏳ | Claude 5시간 사용률과 리셋까지 남은 시간 (Pro/Max에서만 표시) |
+| 🧴 | compact 하기 좋은 때라는 안내 (기본 컨텍스트 150K 이상, `promptfuzz config --compact-hint 100k`로 변경, `off`로 끄기) |
 
-## Claude Code 상태바에 수염 띄우기 (권장)
+## Claude Code 상태바 사용하기 (권장)
 
-Claude Code 하단 상태바에 수염을 항상 표시할 수 있습니다. **토큰을 전혀 쓰지 않고**, 세션 중 늘 보입니다.
+Claude Code 하단 상태바에 오늘 사용량과 컨텍스트, 5시간 사용률을 항상 표시할 수 있습니다. **토큰을 전혀 쓰지 않고**, 세션 중 늘 보입니다.
 
 가장 쉬운 방법:
 
@@ -200,7 +201,7 @@ Claude Code 하단 상태바에 수염을 항상 표시할 수 있습니다. **�
 promptfuzz statusline install
 ```
 
-Claude Code를 재시작하면 하단에 수염이 표시됩니다. 이미 다른 statusLine을 쓰고 있다면 확인을 거쳐 백업 후 적용합니다(비파괴). 되돌리려면 `promptfuzz statusline uninstall`.
+Claude Code를 재시작하면 하단에 상태바가 표시됩니다. 이미 다른 statusLine을 쓰고 있다면 확인을 거쳐 백업 후 적용합니다(비파괴). 되돌리려면 `promptfuzz statusline uninstall`.
 
 ### 수동 설정 (선택)
 
@@ -224,19 +225,15 @@ Claude Code를 재시작하면 하단에 수염이 표시됩니다. 이미 다�
 Claude Code를 재시작하면 하단에 표시됩니다:
 
 ```
-PromptFuzz 🧔 \www/ 따갑따갑 3.2M · 🪒
+PromptFuzz[main] · 📅 120K · 💬 45K · 🔋 65% · ⏳ 8% (4h30m)
 ```
 
-git 저장소 안에서 실행 중이면 이름 뒤에 현재 브랜치가 `[branch]`로 함께 표시됩니다 (detached HEAD는 짧은 SHA로 대체, git repo가 아니면 자동 생략):
+git 저장소 안에서 실행 중이면 이름 뒤에 현재 브랜치가 `[branch]`로 함께 표시됩니다 (detached HEAD는 짧은 SHA로 대체, git repo가 아니면 자동 생략). 터미널이 좁으면 💬 → 📅 → 리셋 시간 → 🔋 → 브랜치 순으로 자동 생략됩니다.
+
+컨텍스트가 무거워지면 끝에 안내가 붙습니다:
 
 ```
-PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 🪒
-```
-
-터미널이 넓으면 오늘/세션 토큰과 컨텍스트 창 잔여율도 함께 표시됩니다(좁으면 💬 → 📅 → 🔋 → 브랜치 → 단계명 순으로 자동 생략):
-
-```
-PromptFuzz[main] 🧔 \www/ 따갑따갑 3.2M · 📅 120K · 💬 45K · 🔋 65% · 🪒
+PromptFuzz[main] · 📅 120K · 🔋 82% · ⏳ 8% (4h30m) · 🧴 /compact 어때요?
 ```
 
 ## 수염 5단계
@@ -278,7 +275,7 @@ promptfuzz config      # 임계치 프로필 보기/변경
 promptfuzz info        # 진단용 환경 정보 (= --info)
 promptfuzz install     # Claude Code에 hook 등록 + 입력창 단축어
 promptfuzz uninstall   # hook·단축어·상태바 제거 (~/.promptfuzz/는 유지)
-promptfuzz statusline  # 상태바에 수염 표시 (install / uninstall)
+promptfuzz statusline  # 상태바 설치 (install / uninstall)
 promptfuzz shortcut    # 입력창 단축어 "면도"·"수염"·"시간"·"내역" (install / uninstall)
 promptfuzz name        # 아이 이름 보기/변경 (name 콩이)
 promptfuzz reset       # 모든 데이터 + hook·상태바 완전 초기화 (확인 후)

@@ -83,26 +83,22 @@ describe('formatCompactTokens', () => {
 });
 
 describe('formatStatusLine', () => {
-  it('이름·수염·단계명·토큰을 한 줄로 만든다', () => {
-    const s = getStage('stubble');
-    expect(formatStatusLine(175_000, s)).toBe(`PromptFuzz 🧔 ${s.beardArt} 까끌까끌 175K`);
-  });
-
-  it('③ 이상이면 🪒가 붙는다', () => {
-    const s = getStage('bushy');
-    expect(formatStatusLine(900_000, s)).toBe(`PromptFuzz 🧔 ${s.beardArt} 북슬북슬 900K · 🪒`);
-    expect(formatStatusLine(175_000, getStage('stubble'), 20)).not.toContain('🪒');
+  it('수염 단계·누적 토큰·🪒는 상태바에 넣지 않는다', () => {
+    const s = getStage('hermit');
+    const line = formatStatusLine(28_800_000, s, undefined, 'main');
+    expect(line).toBe('PromptFuzz[main]');
+    for (const x of ['🧔', '🪒', '고슴도치', '28.8M', s.beardArt]) expect(line).not.toContain(x);
   });
 
   it('오늘·세션·컨텍스트를 아이콘으로 순서대로 붙인다', () => {
     const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 120_000, 45_000, 64.6);
-    expect(line.endsWith('900K · 📅 120K · 💬 45K · 🔋 65% · 🪒')).toBe(true);
+    expect(line).toBe('PromptFuzz · 📅 120K · 💬 45K · 🔋 65%');
   });
 
   it('5시간 사용률은 컨텍스트 뒤에 리셋 시간과 함께 붙는다', () => {
     const fh = { usedPercent: 8.4, resetsInMs: (4 * 60 + 30) * 60_000 };
     const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, 65, fh);
-    expect(line.endsWith('🔋 65% · ⏳ 8% (4h30m) · 🪒')).toBe(true);
+    expect(line.endsWith('🔋 65% · ⏳ 8% (4h30m)')).toBe(true);
   });
 
   it('리셋 시각을 모르면 사용률만, 지났으면 "곧 리셋"', () => {
@@ -154,7 +150,7 @@ describe('formatStatusLine', () => {
   });
 
   it('gitBranch는 이름 뒤에 [branch]로 붙는다', () => {
-    expect(formatStatusLine(0, getStage('smooth'), undefined, 'main').startsWith('PromptFuzz[main] ')).toBe(true);
+    expect(formatStatusLine(0, getStage('smooth'), undefined, 'main')).toBe('PromptFuzz[main]');
     expect(formatStatusLine(0, getStage('smooth'), undefined, null)).not.toContain('[');
   });
 });
@@ -163,23 +159,26 @@ describe('formatStatusLine 반응형 (COLUMNS 적응)', () => {
   const hermit = getStage('hermit');
   const line = (cols?: number) => formatStatusLine(28_800_000, hermit, cols, 'main', 120_000, 45_000, 65);
 
-  // 폭: 전부 77 / 세션 생략 67 / 컨텍스트만 56 / 값 없음 46 / 브랜치 생략 40 / 최소 31
+  // 단계별 폭은 visualWidth로 계산: 전부 / 세션 생략 / 컨텍스트만 / 이름+브랜치 / 이름만
+  const w = (s: string) => visualWidth(s);
+  const full = w(line(undefined));
+  const noSession = w(formatStatusLine(28_800_000, hermit, undefined, 'main', 120_000, null, 65));
+  const ctxOnly = w(formatStatusLine(28_800_000, hermit, undefined, 'main', 0, null, 65));
+  const branchOnly = w('PromptFuzz[main]');
   it.each([
-    { cols: 77, has: ['💬', '📅', '🔋'], hasNot: [] },
-    { cols: 76, has: ['📅', '🔋'], hasNot: ['💬'] },
-    { cols: 66, has: ['🔋'], hasNot: ['💬', '📅'] },
-    { cols: 55, has: ['[main]'], hasNot: ['🔋'] },
-    { cols: 45, has: ['고슴도치'], hasNot: ['[main]'] },
-    { cols: 39, has: [hermit.beardArt], hasNot: ['고슴도치'] },
+    { cols: full, has: ['💬', '📅', '🔋'], hasNot: [] },
+    { cols: full - 1, has: ['📅', '🔋'], hasNot: ['💬'] },
+    { cols: noSession - 1, has: ['🔋'], hasNot: ['💬', '📅'] },
+    { cols: ctxOnly - 1, has: ['[main]'], hasNot: ['🔋'] },
+    { cols: branchOnly - 1, has: ['PromptFuzz'], hasNot: ['[main]'] },
   ])('$cols칸', ({ cols, has, hasNot }) => {
     for (const s of has) expect(line(cols)).toContain(s);
     for (const s of hasNot) expect(line(cols)).not.toContain(s);
   });
 
-  it('모든 폭에서 이름과 🪒가 남는다', () => {
-    for (const c of [80, 66, 55, 45, 39, 20, undefined, NaN, 0]) {
+  it('모든 폭에서 이름이 남는다', () => {
+    for (const c of [80, 44, 30, 15, 9, undefined, NaN, 0]) {
       expect(line(c)).toContain('PromptFuzz');
-      expect(line(c)).toContain('🪒');
     }
   });
 });
@@ -215,8 +214,8 @@ describe('statusCommand({ line: true }) — 증분 스캔', () => {
     hoisted.state.current = baseState({ cumulativeTokens: 3_250_000, currentStage: 'rugged' });
     await statusCommand({ line: true });
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toContain('따갑따갑');
-    expect(logs[0]).toContain('🪒');
+    expect(logs[0]).toContain('PromptFuzz');
+    expect(logs[0]).not.toContain('따갑따갑');
   });
 
   it('git 브랜치가 있으면 이름 뒤에 표시된다', async () => {
@@ -285,7 +284,7 @@ describe('statusCommand({ line: true }) — 증분 스캔', () => {
     );
     await statusCommand({ line: true });
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toContain('북슬북슬');
+    expect(logs[0]).toContain('PromptFuzz');
     expect(storage.saveState).not.toHaveBeenCalled();
   });
 
