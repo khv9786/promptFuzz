@@ -152,7 +152,7 @@ describe('tickCommand 출력', () => {
     expect(out).toContain('수염이 자랐어요');
     expect(out).toContain('까끌까끌');
     expect(out).toContain('따갑따갑');
-    expect(out).toContain('promptfuzz shave');
+    expect(out).toContain('면도 + 스트레칭');
     expect(out).toContain('💡');
   });
 

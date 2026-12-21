@@ -47,6 +47,12 @@ describe('renderStageChange 기본(5줄+)', () => {
     expect(lines.length).toBeGreaterThan(5);
   });
 
+  it('단축어 켜짐이면 입력창 면도 안내, 꺼짐이면 ! 접두 안내', () => {
+    const base = { stage: getStage('rugged'), previousStage: 'bushy', compact: false } as const;
+    expect(renderStageChange({ ...base, shortcutOn: true }).join('\n')).toContain("입력창에 '면도' 입력");
+    expect(renderStageChange({ ...base, shortcutOn: false }).join('\n')).toContain('! promptfuzz shave');
+  });
+
   it('stubble은 shave 안내 줄 없음', () => {
     const lines = renderStageChange({
       stage: getStage('stubble'),

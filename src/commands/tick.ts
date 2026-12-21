@@ -5,6 +5,7 @@ import { stageColor } from '../ui/theme.js';
 import { isQuietNow } from '../state/quietHours.js';
 import { renderStageChange } from './tickRender.js';
 import { randomMessage } from '../state/stages.js';
+import { isShortcutInstalled } from '../hooks/manager.js';
 
 /**
  * Hook이 호출하는 명령. 100ms 이내 종료 목표.
@@ -32,6 +33,7 @@ export async function tickCommand(): Promise<void> {
       previousStage: result.previousStage,
       compact,
       message: randomMessage(result.stage),
+      shortcutOn: await isShortcutInstalled(),
     });
 
     // 구분선은 "Stop says:" 머리말과 겹치는 노이즈라 제외
