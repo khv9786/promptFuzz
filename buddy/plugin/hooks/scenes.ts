@@ -2,7 +2,7 @@ import type { Anim, Stage } from '../types'
 
 // sfx: 효과음 (말풍선 없이 표시)
 export type Frame = { say: string; dad: string; chin: string; kid: string; sfx?: boolean }
-export type Snapshot = { stage: Stage; shavedAt: string; name: string }
+export type Snapshot = { stage: Stage; shavedAt: string; name: string; tokens: number }
 
 export const STAGES: readonly Stage[] = ['smooth', 'stubble', 'bushy', 'rugged', 'hermit']
 
@@ -105,14 +105,58 @@ export function framesOf({ scene, from, to }: Pick<Anim, 'scene' | 'from' | 'to'
   return [{ ...b, say: '' }]
 }
 
+// 한국어 단계명은 src/state/stages.ts와 동일 기준
+const DAD_LOOK: Record<Stage, { name: string; icon: string }> = {
+  smooth: { name: '매끈', icon: '🙂' },
+  stubble: { name: '까끌까끌', icon: '🌱' },
+  bushy: { name: '북슬북슬', icon: '🧔' },
+  rugged: { name: '따갑따갑', icon: '🌵' },
+  hermit: { name: '고슴도치', icon: '🦔' },
+}
+
+export function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`
+  return String(n)
+}
+
+/** 아빠 클릭 말풍선(한 줄씩, 클릭마다 번갈아). 정보만, 면도 이후 누적 기준. */
+export function dadLines({ stage, tokens }: Pick<Snapshot, 'stage' | 'tokens'>): [string, string] {
+  const look = DAD_LOOK[stage]
+  return [`${look.name} 하다. ${look.icon}`, `면도 후 ${formatTokens(tokens)} 사용.`]
+}
+
+/** post된 클릭 메시지에서 누른 쪽 추출. 못 읽으면 kid(기존 동작). */
+export function whoClicked(e: unknown): 'dad' | 'kid' {
+  const seen = new Set<unknown>()
+  const walk = (v: unknown, depth: number): 'dad' | 'kid' | null => {
+    if (!v || typeof v !== 'object' || depth > 3 || seen.has(v)) return null
+    seen.add(v)
+    const who = (v as { who?: unknown }).who
+    if (who === 'dad' || who === 'kid') return who
+    for (const child of Object.values(v)) {
+      const found = walk(child, depth + 1)
+      if (found) return found
+    }
+    return null
+  }
+  return walk(e, 0) ?? 'kid'
+}
+
 export function parseSnapshot(raw: string): Snapshot | null {
   try {
-    const data = JSON.parse(raw) as { currentStage?: unknown; shaveHistory?: unknown; buddyName?: unknown }
+    const data = JSON.parse(raw) as {
+      currentStage?: unknown
+      shaveHistory?: unknown
+      buddyName?: unknown
+      cumulativeTokens?: unknown
+    }
     const stage = STAGES.find((s) => s === data.currentStage)
     if (!stage) return null
     const history = Array.isArray(data.shaveHistory) ? data.shaveHistory : []
     const last = history[history.length - 1] as { at?: unknown } | undefined
-    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '', name: nameOf(data.buddyName) }
+    const tokens = typeof data.cumulativeTokens === 'number' && data.cumulativeTokens >= 0 ? data.cumulativeTokens : 0
+    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '', name: nameOf(data.buddyName), tokens }
   } catch {
     return null
   }

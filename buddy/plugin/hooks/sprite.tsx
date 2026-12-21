@@ -1,29 +1,33 @@
 import type { ClientModule } from 'claude-code'
 import type { Frame } from './scenes'
 
-export type SpriteProps = Frame & { name: string; speaking: boolean }
+export type SpriteProps = Pick<Frame, 'dad' | 'chin' | 'kid'> & { who: 'dad' | 'kid'; name: string }
 
-const Sprite: ClientModule<SpriteProps, true> = ({ say, sfx, dad, chin, kid, name, speaking }, surface) => {
+// 아빠·아이를 별도 Client로 그려 클릭 대상을 구분 (who를 post)
+const Sprite: ClientModule<SpriteProps, true> = ({ who, dad, chin, kid, name }, surface) => {
   if (surface.state === undefined) {
     surface.setState(true)
     surface.onPointer((e) => {
-      if (e.type === 'down' && e.button === 'left') surface.post({ click: true })
+      if (e.type === 'down' && e.button === 'left') surface.post({ click: true, who })
     })
   }
   const { Box, Text } = surface.elements
+  if (who === 'dad') {
+    return (
+      <Box flexDirection="column">
+        <Text>{'  .---.'}</Text>
+        <Text>{` ${dad}`}</Text>
+        <Text>{` ${chin}`}</Text>
+        <Text dimColor>{'  당신'}</Text>
+      </Box>
+    )
+  }
   return (
     <Box flexDirection="column">
-      {/* 말풍선이 있으면 Claude 쪽 꼬리, 없으면 효과음 자리 */}
-      <Text color={speaking ? 'cyan' : 'yellow'}>{speaking ? '               ╲' : sfx && say ? `"${say}"` : ' '}</Text>
-      <Text>{'  .---.'}</Text>
-      <Box>
-        <Box width={12}>
-          <Text>{` ${dad}`}</Text>
-        </Box>
-        <Text color="cyan">{kid}</Text>
-      </Box>
-      <Text>{` ${chin}`}</Text>
-      <Text dimColor>{`  당신      ${name}`}</Text>
+      <Text>{' '}</Text>
+      <Text color="cyan">{kid}</Text>
+      <Text>{' '}</Text>
+      <Text dimColor>{name}</Text>
     </Box>
   )
 }

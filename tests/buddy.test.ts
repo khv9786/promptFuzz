@@ -18,7 +18,7 @@ import {
   claudeCommandLine,
 } from '../src/commands/buddy.js';
 import { PROMPTFUZZ_DIR } from '../src/state/storage.js';
-import { chatLine, detect, framesOf, parseSnapshot, STAGES } from '../buddy/plugin/hooks/scenes.js';
+import { chatLine, columnsOf, dadLines, detect, framesOf, parseSnapshot, STAGES, whoClicked } from '../buddy/plugin/hooks/scenes.js';
 
 const marker = () => join(PROMPTFUZZ_DIR, 'buddy.json');
 let calls: string[];
@@ -120,7 +120,7 @@ describe('보조 함수', () => {
 });
 
 describe('scenes', () => {
-  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt, name: 'Claude' });
+  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt, name: 'Claude', tokens: 0 });
 
   it('단계 상승은 grow', () => {
     expect(detect(s('bushy'), s('hermit'))?.scene).toBe('grow');
@@ -149,6 +149,27 @@ describe('scenes', () => {
     const read = (buddyName: unknown) => parseSnapshot(JSON.stringify({ currentStage: 'smooth', buddyName }))?.name;
     expect(read('콩이')).toBe('콩이');
     for (const bad of [undefined, 3, '두 단어', '여섯글자이름', 'a\u001b[31m']) expect(read(bad)).toBe('Claude');
+  });
+  it('아빠 말풍선은 단계명+아이콘과 면도 이후 누적 토큰 두 줄', () => {
+    expect(dadLines({ stage: 'bushy', tokens: 120_000 })).toEqual(['북슬북슬 하다. 🧔', '면도 후 120K 사용.']);
+    expect(dadLines({ stage: 'smooth', tokens: 0 })).toEqual(['매끈 하다. 🙂', '면도 후 0 사용.']);
+    expect(dadLines({ stage: 'hermit', tokens: 28_800_000 })[1]).toBe('면도 후 28.8M 사용.');
+  });
+  it('말풍선은 한 줄이고 24칸 말풍선 안에 들어간다', () => {
+    for (const stage of STAGES) {
+      for (const line of dadLines({ stage, tokens: 28_800_000 })) expect(columnsOf(line) + 4).toBeLessThanOrEqual(24);
+    }
+  });
+  it('whoClicked: 중첩돼도 who를 찾고 못 찾으면 kid', () => {
+    expect(whoClicked({ message: { click: true, who: 'dad' } })).toBe('dad');
+    expect(whoClicked({ data: { payload: { who: 'kid' } } })).toBe('kid');
+    for (const bad of [undefined, null, 'x', {}, { who: 'mom' }]) expect(whoClicked(bad)).toBe('kid');
+  });
+  it('cumulativeTokens를 읽고 없거나 이상하면 0', () => {
+    const read = (cumulativeTokens: unknown) =>
+      parseSnapshot(JSON.stringify({ currentStage: 'bushy', cumulativeTokens }))?.tokens;
+    expect(read(450_000)).toBe(450_000);
+    for (const bad of [undefined, '9', -1, null]) expect(read(bad)).toBe(0);
   });
   it('모든 단계의 면도가 매끈으로 끝난다', () => {
     for (const from of STAGES.slice(1)) {

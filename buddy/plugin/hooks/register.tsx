@@ -1,9 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 import type { Anim, Stage } from '../types'
-import { FRAME_MS, STAGES, chatLine, columnsOf, detect, framesOf, parseSnapshot, type Snapshot } from './scenes'
+import {
+  FRAME_MS, STAGES, chatLine, columnsOf, dadLines, detect, framesOf, parseSnapshot, whoClicked, type Snapshot,
+} from './scenes'
 
 const bubble = atom({ plugin: 'promptfuzz-buddy', key: 'bubble' } as const, '')
+// 말풍선 꼬리 방향. 아빠 클릭은 왼쪽, 아이 클릭은 오른쪽
+const bubbleFrom = atom({ plugin: 'promptfuzz-buddy', key: 'bubbleFrom' } as const, 'kid' as 'dad' | 'kid')
+let dadClicks = 0
+// 네온 주황. 아이 말풍선(cyan)과 구분
+const DAD_COLOR = '#ff5f1f'
 const BUBBLE_MS = 4000
 let bubbleTimer: Timer | undefined
 let said: string[] = []
@@ -105,10 +112,21 @@ export const register: Register = (on) => {
     return { text: '/fuzz-demo grow [2-5] 또는 /fuzz-demo shave [2-5]', isTextDisplayOnly: true }
   })
 
-  on('ui.message', async ($) => {
+  on('ui.message', async ($, e) => {
     // 삐친 동안은 클릭 무시
     if ((await read($, anim)).scene === 'bored') return {}
     bubbleTimer?.cancel()
+    if (whoClicked(e) === 'dad') {
+      // 정보만: 클릭마다 단계 줄 ↔ 토큰 줄 번갈아
+      const lines = dadLines(last ?? { stage: 'smooth', tokens: 0 })
+      const info = lines[dadClicks % 2]!
+      dadClicks += 1
+      await update($, bubbleFrom, () => 'dad')
+      await update($, bubble, () => info)
+      bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, bubble, () => ''))
+      return {}
+    }
+    await update($, bubbleFrom, () => 'kid')
     const line = chatLine(said, Math.random())
     if (line === null) {
       said = []
@@ -156,17 +174,25 @@ export const register: Register = (on) => {
     const line = (await read($, bubble)) || (frame.sfx ? '' : frame.say)
     const bubbleWidth = Math.min(WIDTH, Math.max(12, columnsOf(line) + 4))
     const name = await read($, kidName)
+    const fromDad = Boolean(line) && (await read($, bubbleFrom)) === 'dad'
+    // 말풍선 꼬리 행: 아빠는 왼쪽(╱), 아이는 오른쪽(╲), 말풍선 없으면 효과음 자리
+    const top = !line ? (frame.sfx && frame.say ? `"${frame.say}"` : ' ') : fromDad ? '   ╱' : '               ╲'
+    const bubbleColor = fromDad ? DAD_COLOR : 'cyan'
     return (
       <Box width={WIDTH} height={1}>
         <Box position="absolute" bottom={0} left={0} flexDirection="column">
           {line ? (
-            <Box width={WIDTH} justifyContent="flex-end">
-              <Box width={bubbleWidth} borderStyle="round" borderColor="cyan" paddingX={1}>
-                <Text italic>{line}</Text>
+            <Box width={WIDTH} justifyContent={fromDad ? 'flex-start' : 'flex-end'}>
+              <Box width={bubbleWidth} borderStyle="round" borderColor={bubbleColor} paddingX={1}>
+                <Text italic color={fromDad ? DAD_COLOR : undefined}>{line}</Text>
               </Box>
             </Box>
           ) : null}
-          <Client key="sprite" module="./sprite.tsx" props={{ ...frame, name, speaking: Boolean(line) }} width={WIDTH} height={5} />
+          <Text color={line ? bubbleColor : 'yellow'}>{top}</Text>
+          <Box>
+            <Client key="dad" module="./sprite.tsx" props={{ who: 'dad', dad: frame.dad, chin: frame.chin, kid: frame.kid, name }} width={12} height={4} />
+            <Client key="kid" module="./sprite.tsx" props={{ who: 'kid', dad: frame.dad, chin: frame.chin, kid: frame.kid, name }} width={12} height={4} />
+          </Box>
         </Box>
       </Box>
     )
