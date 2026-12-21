@@ -5,8 +5,7 @@ import type { PromptFuzzState } from '../types/index.js';
 import { readHookInput } from '../parser/hookInput.js';
 import { compactHintFor, resolveCompactThreshold } from '../state/compactHint.js';
 import { getLocalDateString } from '../state/dailyLog.js';
-import { getStage, STAGE_ORDER, randomMessage, stageFromTokens } from '../state/stages.js';
-import { getProfile } from '../state/profiles.js';
+import { getStage, STAGE_ORDER, randomMessage } from '../state/stages.js';
 import { stageColor, theme } from '../ui/theme.js';
 import { computeWeeklySummary, trendArrow } from '../state/weeklySummary.js';
 import { educationHint } from '../ui/educationHint.js';
@@ -45,7 +44,6 @@ async function renderLine(): Promise<void> {
     if ((err as Error).name !== 'StateLockBusyError') throw err;
     state = await loadState();
   }
-  const stage = stageFromTokens(state.cumulativeTokens, getProfile(state.thresholdProfile));
   // Claude Code v2.1.153+가 COLUMNS로 상태바 폭을 알려준다. 그 폭에 맞춰 적응.
   const columns = parseColumns(process.env.COLUMNS);
   const gitBranch = getGitBranchLabel(process.cwd());
@@ -60,7 +58,7 @@ async function renderLine(): Promise<void> {
   const compactHint = compactHintFor(hookInput, resolveCompactThreshold(state.compactHintTokens), Date.now());
   console.log(
     formatStatusLine(
-      state.cumulativeTokens, stage, columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent, fiveHour,
+      columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent, fiveHour,
       compactHint
     )
   );

@@ -1,6 +1,5 @@
 import { createInterface } from 'node:readline/promises';
 import { theme } from '../ui/theme.js';
-import type { StageInfo } from '../types/index.js';
 import { visualWidth } from '../ui/duo.js';
 import type { CompactHint } from '../state/compactHint.js';
 import {
@@ -52,8 +51,6 @@ export function formatResetIn(ms: number): string {
  * columns 없음/NaN/0이면 최상위 버전.
  */
 export function formatStatusLine(
-  _cumulativeTokens: number,
-  _stage: StageInfo,
   columns?: number,
   gitBranch?: string | null,
   todayTokens?: number,

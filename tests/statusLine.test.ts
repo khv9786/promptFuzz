@@ -85,26 +85,27 @@ describe('formatCompactTokens', () => {
 describe('formatStatusLine', () => {
   it('수염 단계·누적 토큰·🪒는 상태바에 넣지 않는다', () => {
     const s = getStage('hermit');
-    const line = formatStatusLine(28_800_000, s, undefined, 'main');
+    const line = formatStatusLine(undefined, 'main');
+    // 기존 단계·누적 토큰 표기가 다시 들어오는 회귀 방지
     expect(line).toBe('PromptFuzz[main]');
     for (const x of ['🧔', '🪒', '고슴도치', '28.8M', s.beardArt]) expect(line).not.toContain(x);
   });
 
   it('오늘·세션·컨텍스트를 아이콘으로 순서대로 붙인다', () => {
-    const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 120_000, 45_000, 64.6);
+    const line = formatStatusLine(undefined, undefined, 120_000, 45_000, 64.6);
     expect(line).toBe('PromptFuzz · 📅 120K · 💬 45K · 🔋 65%');
   });
 
   it('5시간 사용률은 컨텍스트 뒤에 리셋 시간과 함께 붙는다', () => {
     const fh = { usedPercent: 8.4, resetsInMs: (4 * 60 + 30) * 60_000 };
-    const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, 65, fh);
+    const line = formatStatusLine(undefined, undefined, 0, null, 65, fh);
     expect(line.endsWith('🔋 65% · ⏳ 8% (4h30m)')).toBe(true);
   });
 
   it('리셋 시각을 모르면 사용률만, 지났으면 "곧 리셋"', () => {
-    const none = formatStatusLine(0, getStage('smooth'), undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: null });
+    const none = formatStatusLine(undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: null });
     expect(none.endsWith('⏳ 42%')).toBe(true);
-    const past = formatStatusLine(0, getStage('smooth'), undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: -5_000 });
+    const past = formatStatusLine(undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: -5_000 });
     expect(past).toContain('⏳ 42% (곧 리셋)');
   });
 
@@ -115,55 +116,53 @@ describe('formatStatusLine', () => {
   });
 
   it('5시간 값이 없으면 ⏳를 붙이지 않는다', () => {
-    expect(formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, 65, null)).not.toContain('⏳');
+    expect(formatStatusLine(undefined, undefined, 0, null, 65, null)).not.toContain('⏳');
   });
 
   it('폭이 모자라면 리셋 시간부터 생략하고 사용률은 유지한다', () => {
     const fh = { usedPercent: 8, resetsInMs: 3_600_000 };
-    const full = formatStatusLine(28_800_000, getStage('hermit'), undefined, 'main', 0, null, 65, fh);
+    const full = formatStatusLine(undefined, 'main', 0, null, 65, fh);
     const w = visualWidth(full);
-    const narrow = formatStatusLine(28_800_000, getStage('hermit'), w - 1, 'main', 0, null, 65, fh);
+    const narrow = formatStatusLine(w - 1, 'main', 0, null, 65, fh);
     expect(narrow).toContain('⏳ 8%');
     expect(narrow).not.toContain('(1h00m)');
     expect(visualWidth(narrow)).toBeLessThanOrEqual(w - 1);
   });
 
   it('compact 안내: weight/rest 문구, 없으면 🧴 없음', () => {
-    const s = getStage('bushy');
-    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, 'weight')).toContain('🧴 /compact 어때요?');
-    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, 'rest')).toContain('🧴 쉬기 전 /compact 어때요?');
-    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, null)).not.toContain('🧴');
+    expect(formatStatusLine(undefined, null, 0, null, 10, null, 'weight')).toContain('🧴 /compact 어때요?');
+    expect(formatStatusLine(undefined, null, 0, null, 10, null, 'rest')).toContain('🧴 쉬기 전 /compact 어때요?');
+    expect(formatStatusLine(undefined, null, 0, null, 10, null, null)).not.toContain('🧴');
   });
 
   it('compact 안내는 폭이 좁아져도 마지막까지 남고 80칸을 넘지 않는다', () => {
     const fh = { usedPercent: 8, resetsInMs: 3_600_000 };
     for (const cols of [80, 70, 60, 55]) {
-      const line = formatStatusLine(28_800_000, getStage('hermit'), cols, 'main', 120_000, 45_000, 65, fh, 'rest');
+      const line = formatStatusLine(cols, 'main', 120_000, 45_000, 65, fh, 'rest');
       expect(line).toContain('🧴');
       expect(visualWidth(line)).toBeLessThanOrEqual(cols);
     }
   });
 
   it('0·null 값은 생략한다', () => {
-    const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, null);
+    const line = formatStatusLine(undefined, undefined, 0, null, null);
     for (const icon of ['📅', '💬', '🔋']) expect(line).not.toContain(icon);
   });
 
   it('gitBranch는 이름 뒤에 [branch]로 붙는다', () => {
-    expect(formatStatusLine(0, getStage('smooth'), undefined, 'main')).toBe('PromptFuzz[main]');
-    expect(formatStatusLine(0, getStage('smooth'), undefined, null)).not.toContain('[');
+    expect(formatStatusLine(undefined, 'main')).toBe('PromptFuzz[main]');
+    expect(formatStatusLine(undefined, null)).not.toContain('[');
   });
 });
 
 describe('formatStatusLine 반응형 (COLUMNS 적응)', () => {
-  const hermit = getStage('hermit');
-  const line = (cols?: number) => formatStatusLine(28_800_000, hermit, cols, 'main', 120_000, 45_000, 65);
+  const line = (cols?: number) => formatStatusLine(cols, 'main', 120_000, 45_000, 65);
 
   // 단계별 폭은 visualWidth로 계산: 전부 / 세션 생략 / 컨텍스트만 / 이름+브랜치 / 이름만
   const w = (s: string) => visualWidth(s);
   const full = w(line(undefined));
-  const noSession = w(formatStatusLine(28_800_000, hermit, undefined, 'main', 120_000, null, 65));
-  const ctxOnly = w(formatStatusLine(28_800_000, hermit, undefined, 'main', 0, null, 65));
+  const noSession = w(formatStatusLine(undefined, 'main', 120_000, null, 65));
+  const ctxOnly = w(formatStatusLine(undefined, 'main', 0, null, 65));
   const branchOnly = w('PromptFuzz[main]');
   it.each([
     { cols: full, has: ['💬', '📅', '🔋'], hasNot: [] },
