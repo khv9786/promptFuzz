@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-21
+
+0.6.0은 게시되지 않았고 0.7.0 다음 버전입니다. 0.7.0에 들어간 변경도 아래에 함께 적었습니다. buddy를 쓰고 있다면 업데이트 후 `promptfuzz buddy install`을 한 번 더 실행해 주세요.
+
+### Added
+
+- 상태바 ⏳: Claude 5시간 사용률과 리셋까지 남은 시간(`⏳ 8% (4h30m)`). Pro/Max에서만 표시된다.
+- 상태바 🧴: 컨텍스트가 무거워지면 `/compact`를 권한다. 기본 150K 이상이고 캐시가 식기 전(10분 이내)이면 "쉬기 전" 문구로 바뀐다. `promptfuzz config --compact-hint 100k`로 바꾸고 `off`로 끈다.
+- buddy: 아빠를 클릭하면 `북슬북슬 하다. 🧔`와 `면도 후 120K 사용.`이 번갈아 한 줄씩 나온다(네온 주황 말풍선). 아이 클릭은 기존 대사.
+
+### Changed
+
+- 상태바에서 수염 단계, 누적 토큰, 🧔, 🪒를 뺐다. `PromptFuzz[branch] · 📅 · 💬 · 🔋 · ⏳ · 🧴` 순이며 좁은 화면에서는 뒤쪽부터 줄어든다. 수염 단계는 `수염`·`status`에서 본다.
+- buddy를 아빠와 아이 두 영역으로 나눠 그린다.
+
 ## [0.5.0] - 2026-12-18
 
 업데이트 후 `promptfuzz install`을 한 번 더 실행하고 Claude Code를 새로 시작해 주세요.
