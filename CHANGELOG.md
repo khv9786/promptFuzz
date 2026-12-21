@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-21
+
+### Changed
+
+- 수염 단계 상승 알림(Stop hook)의 면도 안내를 Claude Code 기준으로 변경. 입력창 단축어가 켜져 있으면 `입력창에 '면도' 입력`, 꺼져 있으면 `입력창에 ! promptfuzz shave 입력`을 안내한다.
+
 ## [0.7.2] - 2026-12-21
 
 buddy를 쓰고 있다면 업데이트 후 `promptfuzz buddy install`을 한 번 더 실행해 주세요.
