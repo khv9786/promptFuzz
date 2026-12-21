@@ -2,6 +2,13 @@ import { loadState, saveState, withStateLock } from '../state/storage.js';
 import { stageFromTokens } from '../state/stages.js';
 import { PROFILES, getProfile, isValidProfileId } from '../state/profiles.js';
 import { parseQuietHours, formatQuietHours } from '../state/quietHours.js';
+import {
+  parseCompactHint,
+  resolveCompactThreshold,
+  DEFAULT_COMPACT_HINT_TOKENS,
+  MIN_COMPACT_HINT_TOKENS,
+  MAX_COMPACT_HINT_TOKENS,
+} from '../state/compactHint.js';
 import { theme } from '../ui/theme.js';
 import type { ProfileId } from '../types/index.js';
 
@@ -10,6 +17,7 @@ const NUMERAL = ['①', '②', '③', '④', '⑤'] as const;
 export interface ConfigOptions {
   threshold?: string | boolean;
   quietHours?: string;
+  compactHint?: string;
   json?: boolean;
 }
 
@@ -26,6 +34,7 @@ export async function configCommand(opts: ConfigOptions = {}): Promise<void> {
           description: profile.description,
           thresholds: profile.thresholds,
           quietHours: state.quietHours,
+          compactHintTokens: resolveCompactThreshold(state.compactHintTokens),
         },
         null,
         2,
@@ -37,6 +46,12 @@ export async function configCommand(opts: ConfigOptions = {}): Promise<void> {
   // --quiet-hours <range|off>
   if (typeof opts.quietHours === 'string') {
     await changeQuietHours(opts.quietHours);
+    return;
+  }
+
+  // --compact-hint <tokens|off|default>
+  if (typeof opts.compactHint === 'string') {
+    await changeCompactHint(opts.compactHint);
     return;
   }
 
@@ -76,6 +91,35 @@ async function changeQuietHours(raw: string): Promise<void> {
   }
 }
 
+async function changeCompactHint(raw: string): Promise<void> {
+  const parsed = parseCompactHint(raw);
+  if (parsed === undefined) {
+    console.error(theme.danger(`잘못된 값: '${raw}'`));
+    console.error(
+      theme.dim(`예: 150k, 120000 (${MIN_COMPACT_HINT_TOKENS.toLocaleString()}~${MAX_COMPACT_HINT_TOKENS.toLocaleString()}), 끄기: off, 기본값: default`),
+    );
+    process.exitCode = 1;
+    return;
+  }
+  await withStateLock(async () => {
+    const state = await loadState();
+    const { compactHintTokens: _prev, ...rest } = state;
+    await saveState(parsed === null ? rest : { ...rest, compactHintTokens: parsed });
+  });
+  if (parsed === 0) {
+    console.log(theme.success('✓ compact 안내를 껐습니다.'));
+  } else {
+    const tokens = parsed ?? DEFAULT_COMPACT_HINT_TOKENS;
+    console.log(theme.success(`✓ 컨텍스트가 ${tokens.toLocaleString()} 토큰을 넘으면 compact를 살짝 안내할게요.`));
+  }
+}
+
+function formatCompactHint(stored: number | undefined): string {
+  const v = resolveCompactThreshold(stored);
+  if (v === 0) return '끔';
+  return `${v.toLocaleString()} 토큰` + (stored === undefined ? ' (기본값)' : '');
+}
+
 async function printCurrent(): Promise<void> {
   const state = await loadState();
   const profile = getProfile(state.thresholdProfile);
@@ -95,6 +139,7 @@ async function printCurrent(): Promise<void> {
   lines.push(`  ${NUMERAL[4]} 고슴도치  ` + theme.bold(t.hermit.toLocaleString()) + '+');
   lines.push('');
   lines.push(theme.dim('침묵 시간대: ') + theme.bold(formatQuietHours(state.quietHours)));
+  lines.push(theme.dim('compact 안내: ') + theme.bold(formatCompactHint(state.compactHintTokens)));
   lines.push('');
   lines.push(theme.dim('다른 프로필: ') + theme.info('promptfuzz config --threshold {light|medium|heavy|extreme}'));
 

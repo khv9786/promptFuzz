@@ -6,6 +6,7 @@ import { COUNTING_VERSION } from '../types/index.js';
 import type { BeardStage, PromptFuzzState, SessionTotal } from '../types/index.js';
 import { isValidProfileId, DEFAULT_PROFILE } from './profiles.js';
 import { isValidQuietHours } from './quietHours.js';
+import { isValidCompactHint } from './compactHint.js';
 
 const VALID_STAGES: readonly BeardStage[] = ['smooth', 'stubble', 'bushy', 'rugged', 'hermit'];
 
@@ -198,6 +199,9 @@ function migrate(state: PromptFuzzState): PromptFuzzState {
   }
   if (!isValidQuietHours(merged.quietHours)) {
     merged.quietHours = null;
+  }
+  if (merged.compactHintTokens !== undefined && !isValidCompactHint(merged.compactHintTokens)) {
+    delete merged.compactHintTokens;
   }
 
   // 숫자/배열/단계 필드 가드 — null/문자열/음수로 인한 런타임 크래시 방지.

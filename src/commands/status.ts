@@ -3,6 +3,7 @@ import { isInstalled } from '../hooks/manager.js';
 import { loadState } from '../state/storage.js';
 import type { PromptFuzzState } from '../types/index.js';
 import { readHookInput } from '../parser/hookInput.js';
+import { compactHintFor, resolveCompactThreshold } from '../state/compactHint.js';
 import { getLocalDateString } from '../state/dailyLog.js';
 import { getStage, STAGE_ORDER, randomMessage, stageFromTokens } from '../state/stages.js';
 import { getProfile } from '../state/profiles.js';
@@ -56,9 +57,11 @@ async function renderLine(): Promise<void> {
   const fiveHour = fh
     ? { usedPercent: fh.usedPercent, resetsInMs: fh.resetsAt === null ? null : fh.resetsAt * 1000 - Date.now() }
     : null;
+  const compactHint = compactHintFor(hookInput, resolveCompactThreshold(state.compactHintTokens), Date.now());
   console.log(
     formatStatusLine(
-      state.cumulativeTokens, stage, columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent, fiveHour
+      state.cumulativeTokens, stage, columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent, fiveHour,
+      compactHint
     )
   );
 }

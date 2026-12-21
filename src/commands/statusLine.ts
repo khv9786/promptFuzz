@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import { theme } from '../ui/theme.js';
 import type { StageInfo } from '../types/index.js';
 import { visualWidth } from '../ui/duo.js';
+import type { CompactHint } from '../state/compactHint.js';
 import {
   readSettings,
   writeSettings,
@@ -59,6 +60,7 @@ export function formatStatusLine(
   sessionTokens?: number | null,
   contextRemainingPercent?: number | null,
   fiveHour?: FiveHourUsage | null,
+  compactHint?: CompactHint,
 ): string {
   const hasShave = stage.id === 'bushy' || stage.id === 'rugged' || stage.id === 'hermit';
   const tokens = formatCompactTokens(cumulativeTokens);
@@ -80,15 +82,25 @@ export function formatStatusLine(
     ? [fiveHour.resetsInMs === null ? fhShort[0] : `${fhShort[0]} (${formatResetIn(fiveHour.resetsInMs)})`]
     : [];
 
+  // compact 안내: 나머지 항목이 줄어도 마지막까지 남김
+  const hintShort = compactHint ? ['🧴 /compact'] : [];
+  const hintFull = compactHint === 'rest'
+    ? ['🧴 쉬기 전 /compact 어때요?']
+    : compactHint === 'weight' ? ['🧴 /compact 어때요?'] : [];
+
   const head = `${name} 🧔 ${stage.beardArt} ${stage.nameKr}`;
-  const richest = build(head, [...today, ...session, ...context, ...fhFull]);
+  const richest = build(head, [...today, ...session, ...context, ...fhFull, ...hintFull]);
   if (typeof columns !== 'number' || !Number.isFinite(columns) || columns <= 0) return richest;
 
   const candidates = [
     richest,
-    build(head, [...today, ...context, ...fhFull]),
-    build(head, [...today, ...context, ...fhShort]),
-    build(head, [...context, ...fhShort]),
+    build(head, [...today, ...context, ...fhFull, ...hintFull]),
+    build(head, [...today, ...context, ...fhShort, ...hintFull]),
+    build(head, [...context, ...fhShort, ...hintFull]),
+    build(head, [...context, ...fhShort, ...hintShort]),
+    build(head, [...context, ...hintShort]),
+    build(head, hintShort),
+    build(`PromptFuzz 🧔 ${stage.beardArt} ${stage.nameKr}`, hintShort),
     build(head, context),
     build(head),
     build(`PromptFuzz 🧔 ${stage.beardArt} ${stage.nameKr}`),

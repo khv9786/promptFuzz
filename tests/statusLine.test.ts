@@ -132,6 +132,22 @@ describe('formatStatusLine', () => {
     expect(visualWidth(narrow)).toBeLessThanOrEqual(w - 1);
   });
 
+  it('compact 안내: weight/rest 문구, 없으면 🧴 없음', () => {
+    const s = getStage('bushy');
+    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, 'weight')).toContain('🧴 /compact 어때요?');
+    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, 'rest')).toContain('🧴 쉬기 전 /compact 어때요?');
+    expect(formatStatusLine(900_000, s, undefined, null, 0, null, 10, null, null)).not.toContain('🧴');
+  });
+
+  it('compact 안내는 폭이 좁아져도 마지막까지 남고 80칸을 넘지 않는다', () => {
+    const fh = { usedPercent: 8, resetsInMs: 3_600_000 };
+    for (const cols of [80, 70, 60, 55]) {
+      const line = formatStatusLine(28_800_000, getStage('hermit'), cols, 'main', 120_000, 45_000, 65, fh, 'rest');
+      expect(line).toContain('🧴');
+      expect(visualWidth(line)).toBeLessThanOrEqual(cols);
+    }
+  });
+
   it('0·null 값은 생략한다', () => {
     const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, null);
     for (const icon of ['📅', '💬', '🔋']) expect(line).not.toContain(icon);

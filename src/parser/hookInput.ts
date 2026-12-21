@@ -5,6 +5,10 @@ export interface HookInput {
   contextRemainingPercent: number | null;
   /** rate_limits.five_hour. Pro/Max 한정 — 없으면 null */
   fiveHour: { usedPercent: number; resetsAt: number | null } | null;
+  /** context_window.current_usage의 input + cache_read + cache_creation. 없으면 null */
+  contextTokens: number | null;
+  /** prompt_cache — expires_at은 Unix 초. 필드가 없으면 null */
+  promptCache: { warm: boolean; expiresAt: number | null } | null;
 }
 
 /**
@@ -38,6 +42,8 @@ export async function readHookInput(
       transcriptPath,
       contextRemainingPercent: extractContextRemainingPercent(parsed.context_window),
       fiveHour: extractFiveHour(parsed.rate_limits),
+      contextTokens: extractContextTokens(parsed.context_window),
+      promptCache: extractPromptCache(parsed.prompt_cache),
     };
   } catch {
     return null;
@@ -59,6 +65,27 @@ function extractContextRemainingPercent(contextWindow: unknown): number | null {
     return clampPercent(100 - cw.used_percentage);
   }
   return null;
+}
+
+function finiteNumber(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function extractContextTokens(contextWindow: unknown): number | null {
+  if (!contextWindow || typeof contextWindow !== 'object') return null;
+  const cu = (contextWindow as Record<string, unknown>).current_usage;
+  if (!cu || typeof cu !== 'object') return null;
+  const u = cu as Record<string, unknown>;
+  const parts = [u.input_tokens, u.cache_read_input_tokens, u.cache_creation_input_tokens].map(finiteNumber);
+  if (parts.every((p) => p === null)) return null;
+  return parts.reduce<number>((sum, p) => sum + (p ?? 0), 0);
+}
+
+function extractPromptCache(promptCache: unknown): HookInput['promptCache'] {
+  if (!promptCache || typeof promptCache !== 'object') return null;
+  const pc = promptCache as Record<string, unknown>;
+  if (typeof pc.warm !== 'boolean') return null;
+  return { warm: pc.warm, expiresAt: finiteNumber(pc.expires_at) };
 }
 
 /** resets_at은 Unix 초. 사용률이 없으면 null(리셋 시각만으론 표시 불가). */

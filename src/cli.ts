@@ -109,6 +109,7 @@ program
   .description('임계치 프로필을 보거나 변경합니다')
   .option('--threshold [profile]', '프로필 변경 (light|medium|heavy|extreme)')
   .option('--quiet-hours <range>', '알림 침묵 시간대 설정 (예: 23-07, 해제: off)')
+  .option('--compact-hint <tokens>', 'compact 안내 임계값 (예: 150k, 끄기: off, 기본값: default)')
   .option('--json', 'JSON으로 출력')
   .action((opts) => configCommand(opts));
 

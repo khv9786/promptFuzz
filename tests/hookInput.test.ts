@@ -27,7 +27,39 @@ describe('readHookInput', () => {
       transcriptPath: '/tmp/a.jsonl',
       contextRemainingPercent: null,
       fiveHour: null,
+      contextTokens: null,
+      promptCache: null,
     });
+  });
+
+  it('context_window.current_usage 합과 prompt_cache 추출', async () => {
+    const stdin = fakeStdin(false, [
+      JSON.stringify({
+        session_id: 's',
+        transcript_path: '/t',
+        context_window: {
+          current_usage: { input_tokens: 4, cache_read_input_tokens: 103_034, cache_creation_input_tokens: 9 },
+        },
+        prompt_cache: { warm: true, expires_at: 1797821555 },
+      }),
+    ]);
+    const r = await readHookInput(stdin);
+    expect(r?.contextTokens).toBe(103_047);
+    expect(r?.promptCache).toEqual({ warm: true, expiresAt: 1797821555 });
+  });
+
+  it('current_usage·prompt_cache 형태가 다르면 null', async () => {
+    const stdin = fakeStdin(false, [
+      JSON.stringify({
+        session_id: 's',
+        transcript_path: '/t',
+        context_window: { current_usage: {} },
+        prompt_cache: { expires_at: 1 },
+      }),
+    ]);
+    const r = await readHookInput(stdin);
+    expect(r?.contextTokens).toBeNull();
+    expect(r?.promptCache).toBeNull();
   });
 
   it('rate_limits.five_hour에서 사용률·리셋 시각 추출', async () => {
