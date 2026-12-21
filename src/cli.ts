@@ -84,14 +84,15 @@ shortcut
 
 program
   .command('name [name]')
-  .description('아이 캐릭터 이름을 보거나 바꿉니다')
-  .action((name) => nameCommand(name));
+  .description('캐릭터 이름을 보거나 바꿉니다 (기본: 아이, --me: 내 이름)')
+  .option('--me', '아이 대신 내 이름(당신)을 바꿉니다')
+  .action((name, opts) => nameCommand(name, opts));
 
 program
   .command('status')
   .description('현재 수염 상태를 보여줍니다')
   .option('--json', 'JSON으로 출력')
-  .option('--line', '[조사용] statusline용 한 줄 출력')
+  .option('--line', '[내부 전용] 상태바가 호출하는 한 줄 출력')
   .action((opts) => statusCommand(opts));
 
 program
@@ -152,13 +153,13 @@ const statusline = program
 
 statusline
   .command('install')
-  .description('상태바에 PromptFuzz 수염을 추가합니다 (기존 설정은 확인 후 백업)')
+  .description('상태바에 PromptFuzz(브랜치·사용량·compact 안내)를 추가합니다 (기존 설정은 확인 후 백업)')
   .option('-y, --yes', '확인 없이 진행 (비대화형/자동화용)')
   .action((opts) => statuslineInstall(opts));
 
 statusline
   .command('uninstall')
-  .description('상태바에서 PromptFuzz 수염을 제거합니다')
+  .description('상태바에서 PromptFuzz를 제거합니다')
   .action(() => statuslineUninstall());
 
 const buddy = program

@@ -120,7 +120,7 @@ describe('보조 함수', () => {
 });
 
 describe('scenes', () => {
-  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt, name: 'Claude', tokens: 0 });
+  const s = (stage: (typeof STAGES)[number], shavedAt = 'a') => ({ stage, shavedAt, name: 'Claude', me: '당신', tokens: 0 });
 
   it('단계 상승은 grow', () => {
     expect(detect(s('bushy'), s('hermit'))?.scene).toBe('grow');
@@ -149,6 +149,11 @@ describe('scenes', () => {
     const read = (buddyName: unknown) => parseSnapshot(JSON.stringify({ currentStage: 'smooth', buddyName }))?.name;
     expect(read('콩이')).toBe('콩이');
     for (const bad of [undefined, 3, '두 단어', '여섯글자이름', 'a\u001b[31m']) expect(read(bad)).toBe('Claude');
+  });
+  it('userName을 읽고 없거나 규칙에 어긋나면 당신', () => {
+    const read = (userName: unknown) => parseSnapshot(JSON.stringify({ currentStage: 'smooth', userName }))?.me;
+    expect(read('철수')).toBe('철수');
+    for (const bad of [undefined, 3, '두 단어', '여섯글자이름', 'a\u001b[31m']) expect(read(bad)).toBe('당신');
   });
   it('아빠 말풍선은 단계명+아이콘과 면도 이후 누적 토큰 두 줄', () => {
     expect(dadLines({ stage: 'bushy', tokens: 120_000 })).toEqual(['북슬북슬 하다. 🧔', '면도 후 120K 사용.']);

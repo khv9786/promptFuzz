@@ -99,3 +99,19 @@ describe('visualWidth', () => {
     expect(visualWidth('💕')).toBe(2);
   });
 });
+
+describe('renderDuo 이름 라벨', () => {
+  it('내 이름을 바꿔도 80칸을 넘지 않고 Claude 위치(열)가 변하지 않는다', () => {
+    const name = 'abcdefgh';
+    for (const id of STAGE_ORDER) {
+      const stage = getStage(id);
+      const base = renderDuo(stage, name);
+      const custom = renderDuo(stage, name, '철수철수');
+      expect(custom[3]).toContain('철수철수');
+      expect(visualWidth(custom[3]!)).toBeLessThanOrEqual(80);
+      // 라벨 줄에서 아이 이름이 시작하는 열은 기본(당신)과 같아야 정렬이 유지됨
+      const col = (row: string) => visualWidth(row.slice(0, row.indexOf(name)));
+      expect(col(custom[3]!)).toBe(col(base[3]!));
+    }
+  });
+});

@@ -3,6 +3,6 @@ export type Anim = { scene: 'idle' | 'grow' | 'shave' | 'bored'; from: Stage; to
 
 declare module 'claude-code' {
   interface PluginState {
-    'promptfuzz-buddy': { anim: Shaped<Anim>; cells: string[]; bubble: string; bubbleFrom: 'dad' | 'kid'; name: string }
+    'promptfuzz-buddy': { anim: Shaped<Anim>; cells: string[]; say: { text: string; from: 'dad' | 'kid' }; name: string; me: string }
   }
 }

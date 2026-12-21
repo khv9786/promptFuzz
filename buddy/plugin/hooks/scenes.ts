@@ -2,7 +2,7 @@ import type { Anim, Stage } from '../types'
 
 // sfx: 효과음 (말풍선 없이 표시)
 export type Frame = { say: string; dad: string; chin: string; kid: string; sfx?: boolean }
-export type Snapshot = { stage: Stage; shavedAt: string; name: string; tokens: number }
+export type Snapshot = { stage: Stage; shavedAt: string; name: string; me: string; tokens: number }
 
 export const STAGES: readonly Stage[] = ['smooth', 'stubble', 'bushy', 'rugged', 'hermit']
 
@@ -67,8 +67,8 @@ export const columnsOf = (s: string): number =>
   [...s].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 1 : 2), 0)
 
 // src/state/buddyName.ts와 동일 기준
-const nameOf = (v: unknown): string =>
-  typeof v === 'string' && /^[\p{L}\p{N}_-]+$/u.test(v) && columnsOf(v) <= 10 ? v : 'Claude'
+const nameOf = (v: unknown, fallback: string): string =>
+  typeof v === 'string' && /^[\p{L}\p{N}_-]+$/u.test(v) && columnsOf(v) <= 10 ? v : fallback
 
 export const FRAME_MS: Record<Anim['scene'], number> = { idle: 0, grow: 550, shave: 700, bored: 1600 }
 
@@ -149,6 +149,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
       currentStage?: unknown
       shaveHistory?: unknown
       buddyName?: unknown
+      userName?: unknown
       cumulativeTokens?: unknown
     }
     const stage = STAGES.find((s) => s === data.currentStage)
@@ -156,7 +157,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
     const history = Array.isArray(data.shaveHistory) ? data.shaveHistory : []
     const last = history[history.length - 1] as { at?: unknown } | undefined
     const tokens = typeof data.cumulativeTokens === 'number' && data.cumulativeTokens >= 0 ? data.cumulativeTokens : 0
-    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '', name: nameOf(data.buddyName), tokens }
+    return { stage, shavedAt: typeof last?.at === 'string' ? last.at : '', name: nameOf(data.buddyName, 'Claude'), me: nameOf(data.userName, '당신'), tokens }
   } catch {
     return null
   }

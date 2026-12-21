@@ -5,9 +5,8 @@ import {
   FRAME_MS, STAGES, chatLine, columnsOf, dadLines, detect, framesOf, parseSnapshot, whoClicked, type Snapshot,
 } from './scenes'
 
-const bubble = atom({ plugin: 'promptfuzz-buddy', key: 'bubble' } as const, '')
-// 말풍선 꼬리 방향. 아빠 클릭은 왼쪽, 아이 클릭은 오른쪽
-const bubbleFrom = atom({ plugin: 'promptfuzz-buddy', key: 'bubbleFrom' } as const, 'kid' as 'dad' | 'kid')
+// 클릭 말풍선. 문구와 말하는 쪽(꼬리·색)을 한 값으로 묶어 한 번에 갱신 — 따로 쓰면 이전 문구가 새 색으로 한 프레임 비침
+const say = atom({ plugin: 'promptfuzz-buddy', key: 'say' } as const, { text: '', from: 'kid' } as { text: string; from: 'dad' | 'kid' })
 let dadClicks = 0
 // 네온 주황. 아이 말풍선(cyan)과 구분
 const DAD_COLOR = '#ff5f1f'
@@ -20,6 +19,7 @@ const idle = (stage: Stage): Anim => ({ scene: 'idle', from: stage, to: stage, f
 const anim = atom({ plugin: 'promptfuzz-buddy', key: 'anim' } as const, idle('smooth'), { shape: 'v2' })
 
 const kidName = atom({ plugin: 'promptfuzz-buddy', key: 'name' } as const, 'Claude')
+const dadName = atom({ plugin: 'promptfuzz-buddy', key: 'me' } as const, '당신')
 
 // 옆자리에 그리는 mod 이름 목록
 const cells = atom({ plugin: 'promptfuzz-buddy', key: 'cells' } as const, [] as string[])
@@ -71,6 +71,7 @@ async function poll($: EngineInterface): Promise<void> {
   const prev = last
   last = now
   if ((await read($, kidName)) !== now.name) await update($, kidName, () => now.name)
+  if ((await read($, dadName)) !== now.me) await update($, dadName, () => now.me)
   const event = prev ? detect(prev, now) : null
   if (event) return play($, event)
   if (playing) return
@@ -121,23 +122,21 @@ export const register: Register = (on) => {
       const lines = dadLines(last ?? { stage: 'smooth', tokens: 0 })
       const info = lines[dadClicks % 2]!
       dadClicks += 1
-      await update($, bubbleFrom, () => 'dad')
-      await update($, bubble, () => info)
-      bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, bubble, () => ''))
+      await update($, say, () => ({ text: info, from: 'dad' }))
+      bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, say, (s) => ({ ...s, text: '' })))
       return {}
     }
-    await update($, bubbleFrom, () => 'kid')
     const line = chatLine(said, Math.random())
     if (line === null) {
       said = []
-      await update($, bubble, () => '')
+      await update($, say, () => ({ text: '', from: 'kid' }))
       const stage = last?.stage ?? 'smooth'
       await play($, { scene: 'bored', from: stage, to: stage, frame: 0 })
       return {}
     }
     said = [...said, line]
-    await update($, bubble, () => line)
-    bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, bubble, () => ''))
+    await update($, say, () => ({ text: line, from: 'kid' }))
+    bubbleTimer = $.clock.after(BUBBLE_MS, () => void update($, say, (s) => ({ ...s, text: '' })))
     return {}
   })
 
@@ -171,10 +170,13 @@ export const register: Register = (on) => {
     const frames = framesOf(state)
     const frame = frames[state.frame] ?? frames[0]!
     // 클릭 멘트가 장면 대사보다 우선
-    const line = (await read($, bubble)) || (frame.sfx ? '' : frame.say)
+    const clicked = await read($, say)
+    const line = clicked.text || (frame.sfx ? '' : frame.say)
     const bubbleWidth = Math.min(WIDTH, Math.max(12, columnsOf(line) + 4))
     const name = await read($, kidName)
-    const fromDad = Boolean(line) && (await read($, bubbleFrom)) === 'dad'
+    const me = await read($, dadName)
+    // 장면 대사(클릭 아님)는 항상 아이 말투·색
+    const fromDad = clicked.text !== '' && clicked.from === 'dad'
     // 말풍선 꼬리 행: 아빠는 왼쪽(╱), 아이는 오른쪽(╲), 말풍선 없으면 효과음 자리
     const top = !line ? (frame.sfx && frame.say ? `"${frame.say}"` : ' ') : fromDad ? '   ╱' : '               ╲'
     const bubbleColor = fromDad ? DAD_COLOR : 'cyan'
@@ -190,8 +192,8 @@ export const register: Register = (on) => {
           ) : null}
           <Text color={line ? bubbleColor : 'yellow'}>{top}</Text>
           <Box>
-            <Client key="dad" module="./sprite.tsx" props={{ who: 'dad', dad: frame.dad, chin: frame.chin, kid: frame.kid, name }} width={12} height={4} />
-            <Client key="kid" module="./sprite.tsx" props={{ who: 'kid', dad: frame.dad, chin: frame.chin, kid: frame.kid, name }} width={12} height={4} />
+            <Client key="dad" module="./sprite.tsx" props={{ who: 'dad', dad: frame.dad, chin: frame.chin, kid: frame.kid, name, me }} width={12} height={4} />
+            <Client key="kid" module="./sprite.tsx" props={{ who: 'kid', dad: frame.dad, chin: frame.chin, kid: frame.kid, name, me }} width={12} height={4} />
           </Box>
         </Box>
       </Box>

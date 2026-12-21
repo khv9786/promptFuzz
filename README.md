@@ -108,7 +108,7 @@ promptfuzz install     # hook 등록 + 입력창 단축어 켜기
 
 ## 입력창 옆 캐릭터 (선택)
 
-아빠와 아이를 Claude Code 입력창 옆에 띄웁니다. 수염이 자라거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 아이가 말풍선으로 한마디 합니다. 아이 이름은 `아이이름 콩이`로 바꿀 수 있습니다.
+아빠와 아이를 Claude Code 입력창 옆에 띄웁니다. 수염이 자라거나 면도를 마치면 애니메이션이 재생되고, 클릭하면 아이가 말풍선으로 한마디 합니다. 나와 아이의 이름표는 `이름변경 당신 철수`, `이름변경 Claude 콩이`로 바꿀 수 있습니다.
 
 ```bash
 promptfuzz buddy install     # 끄기: promptfuzz buddy uninstall
@@ -165,7 +165,7 @@ promptfuzz shortcut uninstall   # 끄기 (다시 켜기: promptfuzz shortcut ins
 | `수염` | 현재 수염 보기 |
 | `시간` | 이번 주 Claude와 함께한 시간 + 토큰 |
 | `내역` | 이번 주 수염이 자란 곳 (프로젝트·모델·서브에이전트 비중) |
-| `아이이름 콩이` | 아이 이름 바꾸기 (한글 5자·영문 10자까지, `아이이름 Claude`로 원복. 터미널: `promptfuzz name 콩이`) |
+| `이름변경 당신 철수`, `이름변경 Claude 콩이` | 내 이름·아이 이름 바꾸기 (한글 4자·영문 8자까지, 기본값 `당신`·`Claude`를 쓰면 원복. `이름변경`만 치면 현재 이름 보기. 예전 `아이이름 콩이`도 동작. 터미널: `promptfuzz name 콩이`, `promptfuzz name --me 철수`) |
 | `면도게임` | 면도 미니게임을 새 터미널 창에서 열기 (Windows. 다른 OS는 `promptfuzz shave` 안내) |
 
 - **정확히 그 말일 때만** 동작합니다. `면도 기능 고쳐줘` 같은 말은 평소처럼 Claude에게 전달됩니다.
@@ -277,7 +277,7 @@ promptfuzz install     # Claude Code에 hook 등록 + 입력창 단축어
 promptfuzz uninstall   # hook·단축어·상태바 제거 (~/.promptfuzz/는 유지)
 promptfuzz statusline  # 상태바 설치 (install / uninstall)
 promptfuzz shortcut    # 입력창 단축어 "면도"·"수염"·"시간"·"내역" (install / uninstall)
-promptfuzz name        # 아이 이름 보기/변경 (name 콩이)
+promptfuzz name        # 이름 보기/변경 (name 콩이, name --me 철수)
 promptfuzz reset       # 모든 데이터 + hook·상태바 완전 초기화 (확인 후)
 promptfuzz --help      # 전체 명령 보기
 ```

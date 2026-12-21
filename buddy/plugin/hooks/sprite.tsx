@@ -1,10 +1,10 @@
 import type { ClientModule } from 'claude-code'
 import type { Frame } from './scenes'
 
-export type SpriteProps = Pick<Frame, 'dad' | 'chin' | 'kid'> & { who: 'dad' | 'kid'; name: string }
+export type SpriteProps = Pick<Frame, 'dad' | 'chin' | 'kid'> & { who: 'dad' | 'kid'; name: string; me: string }
 
 // 아빠·아이를 별도 Client로 그려 클릭 대상을 구분 (who를 post)
-const Sprite: ClientModule<SpriteProps, true> = ({ who, dad, chin, kid, name }, surface) => {
+const Sprite: ClientModule<SpriteProps, true> = ({ who, dad, chin, kid, name, me }, surface) => {
   if (surface.state === undefined) {
     surface.setState(true)
     surface.onPointer((e) => {
@@ -18,7 +18,7 @@ const Sprite: ClientModule<SpriteProps, true> = ({ who, dad, chin, kid, name }, 
         <Text>{'  .---.'}</Text>
         <Text>{` ${dad}`}</Text>
         <Text>{` ${chin}`}</Text>
-        <Text dimColor>{'  당신'}</Text>
+        <Text dimColor>{`  ${me}`}</Text>
       </Box>
     )
   }

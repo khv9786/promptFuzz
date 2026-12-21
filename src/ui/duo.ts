@@ -57,9 +57,9 @@ const MID = ' '.repeat(6); // 당신↔Claude 고정 간격 — 순수 ASCII(가
  * *앞*에 두면 얼굴 줄만 밀린다 → *얼굴 줄 맨 끝*(Claude 뒤)에 붙여 Claude 앞을
  * 순수 ASCII로 고정한다. (귀여움은 유지, 정렬만 안정화)
  */
-export function renderDuo(stage: StageInfo, name = 'Claude'): string[] {
+export function renderDuo(stage: StageInfo, name = 'Claude', userName = '당신'): string[] {
   const gap = ' '.repeat(CLAUDE_GAP[stage.id]);
-  const dev = ['  .---.', ` ${stage.devFace}`, `  ${stage.beardArt}`, '   당신'];
+  const dev = ['  .---.', ` ${stage.devFace}`, `  ${stage.beardArt}`, `   ${userName}`];
   const buddy = ['.---.', buddyFacing(stage), '\\___/', name];
 
   const out: string[] = [];

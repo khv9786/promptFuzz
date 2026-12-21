@@ -3,8 +3,8 @@ import { tick, performShave, recordStretchCard } from '../state/index.js';
 import { getStage, randomMessage } from '../state/stages.js';
 import { randomStretchCard } from '../data/stretches.js';
 import { renderDuo } from '../ui/duo.js';
-import { buddyNameOf } from '../state/buddyName.js';
-import { renameBuddy } from './name.js';
+import { buddyNameOf, userNameOf } from '../state/buddyName.js';
+import { renameTarget, nameSummary, type NameTarget } from './name.js';
 import { stageColor, theme } from '../ui/theme.js';
 import { scanActivity, scanBreakdown } from '../parser/index.js';
 import { summarizeBreakdown } from '../state/breakdown.js';
@@ -30,9 +30,22 @@ export function matchShortcut(text: string): Shortcut | null {
   return Object.prototype.hasOwnProperty.call(SHORTCUTS, key) ? SHORTCUTS[key]! : null;
 }
 
-/** "아이이름 콩이" 형식만. 뒤가 한 단어가 아니면 작업 지시로 보고 통과. */
-export function matchRename(text: string): string | null {
-  return /^아이이름 (\S+)$/.exec(text.trim().normalize('NFC'))?.[1] ?? null;
+export type RenameMatch = { target: NameTarget; name: string } | 'help';
+
+const RENAME_TARGETS: Record<string, NameTarget> = { 당신: 'user', 아이: 'buddy', claude: 'buddy' };
+
+/**
+ * "이름변경 당신 철수" / "이름변경 Claude 콩이" / "이름변경"(안내)만. 예전 "아이이름 콩이"도 인정.
+ * 뒤가 정해진 형식이 아니면 작업 지시로 보고 통과.
+ */
+export function matchRename(text: string): RenameMatch | null {
+  const t = text.trim().normalize('NFC');
+  if (t === '이름변경') return 'help';
+  const legacy = /^아이이름 (\S+)$/.exec(t);
+  if (legacy) return { target: 'buddy', name: legacy[1]! };
+  const m = /^이름변경 (\S+) (\S+)$/.exec(t);
+  const target = m ? RENAME_TARGETS[m[1]!.toLowerCase()] : undefined;
+  return m && target ? { target, name: m[2]! } : null;
 }
 
 async function readPrompt(input: AsyncIterable<string | Buffer>): Promise<string | null> {
@@ -85,13 +98,13 @@ async function statusReason(): Promise<string> {
   const { state, stage } = await tick();
   const colorFn = stageColor(stage.id);
   return [
-    ...renderDuo(stage, buddyNameOf(state)).map((row) => colorFn(row)),
+    ...renderDuo(stage, buddyNameOf(state), userNameOf(state)).map((row) => colorFn(row)),
     '',
     colorFn(`"${randomMessage(stage)}"`),
     '',
     theme.dim('누적 ') + theme.bold(state.cumulativeTokens.toLocaleString()) +
       theme.dim(' 토큰  ·  ') + colorFn(stage.nameKr),
-    theme.dim('상태바: 🧔 수염(면도 이후) · 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트'),
+    theme.dim('상태바: 📅 오늘 · 💬 이 대화 · 🔋 남은 컨텍스트 · ⏳ 5시간 사용률 · 🧴 compact 안내'),
   ].join('\n');
 }
 
@@ -134,14 +147,15 @@ export async function promptCommand(opts: PromptCommandOptions = {}): Promise<vo
   try {
     const prompt = await readPrompt(opts.input ?? process.stdin);
     const shortcut = prompt === null ? null : matchShortcut(prompt);
-    const newName = prompt === null ? null : matchRename(prompt);
-    if (!shortcut && newName === null) return;
+    const rename = prompt === null ? null : matchRename(prompt);
+    if (!shortcut && rename === null) return;
 
     // hook의 stdout은 파이프라 chalk가 색을 끄지만, Claude Code는 ANSI를 렌더링함
     if (!process.env.NO_COLOR && chalk.level === 0) chalk.level = 1;
 
     const reason =
-      newName !== null ? (await renameBuddy(newName)).message
+      rename === 'help' ? await nameSummary()
+      : rename !== null ? (await renameTarget(rename.target, rename.name)).message
       : shortcut === 'shave' ? await shaveOrGameReason(opts)
       : shortcut === 'game' ? await gameReason(opts)
       : shortcut === 'time' ? await timeReason()

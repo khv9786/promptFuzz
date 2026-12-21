@@ -73,6 +73,7 @@ export interface PromptFuzzState {
   currentSession?: SessionUsage | null;
   /** 아이 캐릭터 이름. 없으면 'Claude'. */
   buddyName?: string;
+  userName?: string;
   /** compact 안내 임계값(컨텍스트 토큰). 없으면 기본값, 0이면 끔. 구버전 state엔 없음. */
   compactHintTokens?: number;
 }

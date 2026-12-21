@@ -12,7 +12,7 @@ import { educationHint } from '../ui/educationHint.js';
 import { formatStatusLine } from './statusLine.js';
 import { timeOfDayGreeting } from '../ui/greeting.js';
 import { renderDuo } from '../ui/duo.js';
-import { buddyNameOf } from '../state/buddyName.js';
+import { buddyNameOf, userNameOf } from '../state/buddyName.js';
 import { getGitBranchLabel } from '../state/git.js';
 
 const NUMERAL = ['①', '②', '③', '④', '⑤'] as const;
@@ -121,7 +121,7 @@ export async function statusCommand(opts: StatusOptions = {}): Promise<void> {
   lines.push('');
   // 당신(고정) ↔ Claude(단계별로 멀어짐 + 고개 돌림). renderDuo가 평문 4줄을 만들고
   // 여기서 단계 색을 입힌다.
-  for (const row of renderDuo(stage, buddyNameOf(state))) {
+  for (const row of renderDuo(stage, buddyNameOf(state), userNameOf(state))) {
     lines.push('  ' + colorFn(row));
   }
   lines.push('');

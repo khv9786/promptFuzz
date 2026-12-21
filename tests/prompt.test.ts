@@ -189,11 +189,46 @@ describe('promptCommand', () => {
 
   it('규칙에 어긋난 이름은 저장하지 않고 안내한다', async () => {
     await send('아이이름 아주아주긴이름');
-    expect(blockedReason()).toContain('10칸');
+    expect(blockedReason()).toContain('8칸');
     expect((await loadState()).buddyName).toBeUndefined();
+
+    logs.length = 0;
+    await send('이름변경 당신 다섯글자요');
+    expect(blockedReason()).toContain('8칸');
+    expect((await loadState()).userName).toBeUndefined();
   });
 
-  it.each(['아이이름', '아이이름 컬럼 추가해줘', '아이이름을 바꿔줘'])('%j 는 통과', (input) => {
+  it('"이름변경 당신 철수"는 내 이름을 저장하고 "수염" 화면의 라벨에 반영한다', async () => {
+    await send('이름변경 당신 철수');
+    expect(blockedReason()).toContain('내 이름: 철수');
+    expect((await loadState()).userName).toBe('철수');
+
+    logs.length = 0;
+    await send('수염');
+    expect(blockedReason()).toContain('철수');
+    expect(blockedReason()).not.toContain('당신');
+
+    logs.length = 0;
+    await send('이름변경 당신 당신');
+    expect((await loadState()).userName).toBeUndefined();
+  });
+
+  it('"이름변경 Claude 콩이"는 아이 이름을 바꾼다 (Claude 대소문자 무관)', async () => {
+    await send('이름변경 claude 콩이');
+    expect((await loadState()).buddyName).toBe('콩이');
+    expect((await loadState()).userName).toBeUndefined();
+  });
+
+  it('"이름변경"만 치면 현재 이름과 바꾸는 법을 보여준다', async () => {
+    await send('이름변경');
+    expect(blockedReason()).toContain('내 이름: 당신');
+    expect(blockedReason()).toContain('이름변경 당신');
+  });
+
+  it.each([
+    '아이이름', '아이이름 컬럼 추가해줘', '아이이름을 바꿔줘',
+    '이름변경 기능 추가해줘', '이름변경 당신 철수 님', '이름변경 아빠 철수', '이름변경을 고쳐줘',
+  ])('%j 는 통과', (input) => {
     expect(matchRename(input)).toBeNull();
   });
 
