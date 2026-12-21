@@ -3,6 +3,8 @@ export interface HookInput {
   transcriptPath: string;
   /** statusLine hook의 context_window 필드에서 계산. 없으면 null (Stop hook엔 이 필드가 없음). */
   contextRemainingPercent: number | null;
+  /** rate_limits.five_hour. Pro/Max 한정 — 없으면 null */
+  fiveHour: { usedPercent: number; resetsAt: number | null } | null;
 }
 
 /**
@@ -35,6 +37,7 @@ export async function readHookInput(
       sessionId,
       transcriptPath,
       contextRemainingPercent: extractContextRemainingPercent(parsed.context_window),
+      fiveHour: extractFiveHour(parsed.rate_limits),
     };
   } catch {
     return null;
@@ -56,6 +59,17 @@ function extractContextRemainingPercent(contextWindow: unknown): number | null {
     return clampPercent(100 - cw.used_percentage);
   }
   return null;
+}
+
+/** resets_at은 Unix 초. 사용률이 없으면 null(리셋 시각만으론 표시 불가). */
+function extractFiveHour(rateLimits: unknown): HookInput['fiveHour'] {
+  if (!rateLimits || typeof rateLimits !== 'object') return null;
+  const fh = (rateLimits as Record<string, unknown>).five_hour;
+  if (!fh || typeof fh !== 'object') return null;
+  const { used_percentage, resets_at } = fh as Record<string, unknown>;
+  if (typeof used_percentage !== 'number' || !Number.isFinite(used_percentage)) return null;
+  const resetsAt = typeof resets_at === 'number' && Number.isFinite(resets_at) ? resets_at : null;
+  return { usedPercent: clampPercent(used_percentage), resetsAt };
 }
 
 function clampPercent(n: number): number {

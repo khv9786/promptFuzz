@@ -35,7 +35,8 @@ vi.mock('../src/state/git.js', () => ({
 }));
 
 // 목킹 선언 후 import
-import { formatCompactTokens, formatStatusLine } from '../src/commands/statusLine.js';
+import { formatCompactTokens, formatStatusLine, formatResetIn } from '../src/commands/statusLine.js';
+import { visualWidth } from '../src/ui/duo.js';
 import { getStage } from '../src/state/stages.js';
 import { getLocalDateString } from '../src/state/dailyLog.js';
 import { statusCommand } from '../src/commands/status.js';
@@ -96,6 +97,39 @@ describe('formatStatusLine', () => {
   it('오늘·세션·컨텍스트를 아이콘으로 순서대로 붙인다', () => {
     const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 120_000, 45_000, 64.6);
     expect(line.endsWith('900K · 📅 120K · 💬 45K · 🔋 65% · 🪒')).toBe(true);
+  });
+
+  it('5시간 사용률은 컨텍스트 뒤에 리셋 시간과 함께 붙는다', () => {
+    const fh = { usedPercent: 8.4, resetsInMs: (4 * 60 + 30) * 60_000 };
+    const line = formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, 65, fh);
+    expect(line.endsWith('🔋 65% · ⏳ 8% (4h30m) · 🪒')).toBe(true);
+  });
+
+  it('리셋 시각을 모르면 사용률만, 지났으면 "곧 리셋"', () => {
+    const none = formatStatusLine(0, getStage('smooth'), undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: null });
+    expect(none.endsWith('⏳ 42%')).toBe(true);
+    const past = formatStatusLine(0, getStage('smooth'), undefined, null, 0, null, null, { usedPercent: 42, resetsInMs: -5_000 });
+    expect(past).toContain('⏳ 42% (곧 리셋)');
+  });
+
+  it('formatResetIn: 시간·분 형식', () => {
+    expect(formatResetIn(45 * 60_000)).toBe('45m');
+    expect(formatResetIn(65 * 60_000)).toBe('1h05m');
+    expect(formatResetIn(30_000)).toBe('곧 리셋');
+  });
+
+  it('5시간 값이 없으면 ⏳를 붙이지 않는다', () => {
+    expect(formatStatusLine(900_000, getStage('bushy'), undefined, undefined, 0, null, 65, null)).not.toContain('⏳');
+  });
+
+  it('폭이 모자라면 리셋 시간부터 생략하고 사용률은 유지한다', () => {
+    const fh = { usedPercent: 8, resetsInMs: 3_600_000 };
+    const full = formatStatusLine(28_800_000, getStage('hermit'), undefined, 'main', 0, null, 65, fh);
+    const w = visualWidth(full);
+    const narrow = formatStatusLine(28_800_000, getStage('hermit'), w - 1, 'main', 0, null, 65, fh);
+    expect(narrow).toContain('⏳ 8%');
+    expect(narrow).not.toContain('(1h00m)');
+    expect(visualWidth(narrow)).toBeLessThanOrEqual(w - 1);
   });
 
   it('0·null 값은 생략한다', () => {

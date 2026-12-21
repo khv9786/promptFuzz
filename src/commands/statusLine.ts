@@ -24,14 +24,29 @@ export function formatCompactTokens(n: number): string {
   return String(n);
 }
 
+export interface FiveHourUsage {
+  usedPercent: number;
+  /** 리셋까지 남은 ms. 모르면 null */
+  resetsInMs: number | null;
+}
+
+/** 리셋까지 남은 시간. 예: "4h30m", "45m", "곧 리셋". */
+export function formatResetIn(ms: number): string {
+  if (ms < 60_000) return '곧 리셋';
+  const totalMin = Math.floor(ms / 60_000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m`;
+}
+
 /**
  * Claude Code 상태바(statusLine)용 한 줄 문자열. 평문(ANSI 색 없음).
- * columns에 맞는 가장 풍부한 버전 선택. 생략 순서: 세션 → 오늘 → 컨텍스트 → 브랜치 → 단계명.
+ * columns에 맞는 가장 풍부한 버전 선택. 생략 순서: 세션 → 오늘 → 리셋 시간 → 컨텍스트 → 브랜치 → 단계명.
  *
- *   최상: PromptFuzz 🧔 \WWW/ 고슴도치 28.8M · 📅 120K · 💬 45K · 🔋 65% · 🪒
+ *   최상: PromptFuzz 🧔 \WWW/ 고슴도치 28.8M · 📅 120K · 💬 45K · 🔋 65% · ⏳ 8% (4h30m) · 🪒
  *   최소: PromptFuzz 🧔 \WWW/ 28.8M · 🪒
  *
- * 아이콘: 🧔 수염(면도 이후) · 📅 오늘 · 💬 세션 · 🔋 남은 컨텍스트.
+ * 아이콘: 🧔 수염(면도 이후) · 📅 오늘 · 💬 세션 · 🔋 남은 컨텍스트 · ⏳ 5시간 사용률.
  * 이름은 모든 버전에 유지, 🪒는 ③ 북슬북슬 이상에서 유지.
  * columns 없음/NaN/0이면 최상위 버전.
  */
@@ -43,6 +58,7 @@ export function formatStatusLine(
   todayTokens?: number,
   sessionTokens?: number | null,
   contextRemainingPercent?: number | null,
+  fiveHour?: FiveHourUsage | null,
 ): string {
   const hasShave = stage.id === 'bushy' || stage.id === 'rugged' || stage.id === 'hermit';
   const tokens = formatCompactTokens(cumulativeTokens);
@@ -58,13 +74,21 @@ export function formatStatusLine(
     ? [`🔋 ${Math.round(contextRemainingPercent)}%`]
     : [];
 
+  // 5시간 사용률: 폭이 모자라면 리셋 시간부터 먼저 생략
+  const fhShort = fiveHour ? [`⏳ ${Math.round(fiveHour.usedPercent)}%`] : [];
+  const fhFull = fiveHour
+    ? [fiveHour.resetsInMs === null ? fhShort[0] : `${fhShort[0]} (${formatResetIn(fiveHour.resetsInMs)})`]
+    : [];
+
   const head = `${name} 🧔 ${stage.beardArt} ${stage.nameKr}`;
-  const richest = build(head, [...today, ...session, ...context]);
+  const richest = build(head, [...today, ...session, ...context, ...fhFull]);
   if (typeof columns !== 'number' || !Number.isFinite(columns) || columns <= 0) return richest;
 
   const candidates = [
     richest,
-    build(head, [...today, ...context]),
+    build(head, [...today, ...context, ...fhFull]),
+    build(head, [...today, ...context, ...fhShort]),
+    build(head, [...context, ...fhShort]),
     build(head, context),
     build(head),
     build(`PromptFuzz 🧔 ${stage.beardArt} ${stage.nameKr}`),

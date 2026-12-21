@@ -52,9 +52,13 @@ async function renderLine(): Promise<void> {
   const sessionTokens = sessionTokensFor(state, hookInput?.sessionId);
   // 컨텍스트 잔여율은 이 hook 호출 순간의 값이라 state에 저장하지 않고 그대로 사용.
   const contextRemainingPercent = hookInput?.contextRemainingPercent ?? null;
+  const fh = hookInput?.fiveHour ?? null;
+  const fiveHour = fh
+    ? { usedPercent: fh.usedPercent, resetsInMs: fh.resetsAt === null ? null : fh.resetsAt * 1000 - Date.now() }
+    : null;
   console.log(
     formatStatusLine(
-      state.cumulativeTokens, stage, columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent
+      state.cumulativeTokens, stage, columns, gitBranch, todayTokens, sessionTokens, contextRemainingPercent, fiveHour
     )
   );
 }

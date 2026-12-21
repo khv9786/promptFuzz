@@ -26,7 +26,29 @@ describe('readHookInput', () => {
       sessionId: 'sess-1',
       transcriptPath: '/tmp/a.jsonl',
       contextRemainingPercent: null,
+      fiveHour: null,
     });
+  });
+
+  it('rate_limits.five_hour에서 사용률·리셋 시각 추출', async () => {
+    const stdin = fakeStdin(false, [
+      JSON.stringify({
+        session_id: 's',
+        transcript_path: '/t',
+        rate_limits: { five_hour: { used_percentage: 8, resets_at: 1797834600 } },
+      }),
+    ]);
+    expect((await readHookInput(stdin))?.fiveHour).toEqual({ usedPercent: 8, resetsAt: 1797834600 });
+  });
+
+  it('five_hour 사용률이 없거나 형태가 다르면 null, resets_at만 없으면 null 시각', async () => {
+    const base = { session_id: 's', transcript_path: '/t' };
+    const a = fakeStdin(false, [JSON.stringify({ ...base, rate_limits: { five_hour: { resets_at: 1 } } })]);
+    expect((await readHookInput(a))?.fiveHour).toBeNull();
+    const b = fakeStdin(false, [JSON.stringify({ ...base, rate_limits: 'x' })]);
+    expect((await readHookInput(b))?.fiveHour).toBeNull();
+    const c = fakeStdin(false, [JSON.stringify({ ...base, rate_limits: { five_hour: { used_percentage: 150 } } })]);
+    expect((await readHookInput(c))?.fiveHour).toEqual({ usedPercent: 100, resetsAt: null });
   });
 
   it('필드 누락이면 null', async () => {
