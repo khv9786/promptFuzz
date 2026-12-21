@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-21
+
+buddy를 쓰고 있다면 업데이트 후 `promptfuzz buddy install`을 한 번 더 실행해 주세요.
+
 ### Added
 
 - 입력창 `이름변경 당신 철수`, `이름변경 Claude 콩이`: 아빠 라벨(당신)과 아이 이름을 각각 바꾼다. `이름변경`만 치면 현재 이름과 사용법을 보여준다. 터미널은 `promptfuzz name --me 철수`. 예전 `아이이름 콩이`도 그대로 동작한다.
