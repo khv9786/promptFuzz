@@ -1,6 +1,6 @@
 {
   "name": "promptfuzz",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "아빠 수염이 따가워지면, 쉴 시간이에요 — Claude Code 휴식 CLI 토이",
   "type": "module",
   "bin": {
